@@ -19,6 +19,11 @@ export default function Landing() {
         </a>
       </div>
 
+      <figure className="concept">
+        <img src="/veil-teaser-intent-protected.png" alt="VEIL — Intent Protected teaser visual" width={512} height={512} />
+        <figcaption>Concept visual — the original VEIL &ldquo;Intent Protected&rdquo; teaser from the Midnight project. Artwork, not the live app: the Solana demo below runs on devnet.</figcaption>
+      </figure>
+
       <h2>The problem</h2>
       <p>
         On Solana, every payment is public: who paid whom, and exactly how much.
@@ -30,6 +35,11 @@ export default function Landing() {
       <div className="step"><div className="n">1</div><div><strong>Deposit 0.01 SOL</strong><br /><span className="fine">Public SOL moves into your shielded balance. This step is visible — sender, amount, everything.</span></div></div>
       <div className="step"><div className="n">2</div><div><strong>Confidential transfer 0.003 SOL</strong><br /><span className="fine">A Groth16 proof moves funds inside the Helius shielded pool. An observer sees sender and recipient — not the asset, not the amount.</span></div></div>
       <div className="step"><div className="n">3</div><div><strong>Withdraw / decrypt</strong><br /><span className="fine">Withdraw 0.003 SOL back to a public address, or decrypt your own balance with your viewing key. An auditor key can reveal amounts to someone you choose — nobody else.</span></div></div>
+
+      <figure className="concept">
+        <img src="/veil-app-ui-vault.png" alt="Original Midnight VEIL vault app mockup" width={512} height={512} />
+        <figcaption>Concept visual — the original Midnight VEIL vault mockup (credential vault). The Solana demo moves shielded SOL instead; it does not store ID cards.</figcaption>
+      </figure>
 
       <h2>What an observer sees vs what you see</h2>
       <div className="split">

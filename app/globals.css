@@ -1,4 +1,4 @@
-:root { color-scheme: dark; --bg:#0b0d10; --panel:#131720; --panel2:#0f141c; --line:#232b38; --text:#e8ecf1; --muted:#9aa7b8; --accent:#7ee787; --warn:#f0b429; --danger:#ff7b72; --violet:#b392f0; }
+:root { color-scheme: dark; --bg:#0b0d10; --panel:#131720; --panel2:#0f141c; --line:#232b38; --text:#e8ecf1; --muted:#9b9b99; --accent:#7dba7a; --warn:#f0b429; --danger:#ff7b72; --violet:#b392f0; --parchment:#d9c6a7; }
 * { box-sizing: border-box; }
 body { margin:0; background:var(--bg); color:var(--text); font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; line-height:1.55; }
 a { color:var(--accent); }
@@ -6,7 +6,7 @@ a { color:var(--accent); }
 .badge { display:inline-block; font-size:12px; letter-spacing:.08em; text-transform:uppercase; border:1px solid var(--line); border-radius:999px; padding:4px 10px; color:var(--muted); }
 .badge.live { color:var(--accent); border-color:var(--accent); }
 .badge.demo { color:var(--warn); border-color:var(--warn); }
-h1 { font-size: clamp(32px, 6vw, 52px); line-height:1.1; margin:16px 0 12px; }
+h1 { font-family: Georgia, "Times New Roman", serif; font-weight:400; letter-spacing:.02em; font-size: clamp(32px, 6vw, 52px); line-height:1.1; margin:16px 0 12px; }
 h2 { font-size:22px; margin:32px 0 8px; }
 p.lede { font-size:19px; color:var(--muted); max-width:640px; }
 .grid { display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-top:24px; }
@@ -23,7 +23,10 @@ p.lede { font-size:19px; color:var(--muted); max-width:640px; }
 .step { display:flex; gap:12px; margin:14px 0; }
 .step .n { flex:0 0 28px; height:28px; border-radius:50%; background:var(--panel); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-weight:700; }
 .fine { font-size:13px; color:var(--muted); }
-.tagline { font-size:20px; font-weight:700; letter-spacing:.04em; margin:2px 0 0; }
+.tagline { font-family: Georgia, "Times New Roman", serif; font-size:20px; font-weight:700; letter-spacing:.04em; margin:2px 0 0; color:var(--parchment); }
+figure.concept { margin:28px 0 8px; }
+figure.concept img { display:block; width:100%; max-width:560px; height:auto; border-radius:14px; border:1px solid var(--line); }
+figure.concept figcaption { font-size:13px; color:var(--muted); margin-top:8px; max-width:560px; }
 .split { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
 @media (max-width:640px){ .split{ grid-template-columns:1fr; } }
 .public-view .big { color:var(--danger); }
