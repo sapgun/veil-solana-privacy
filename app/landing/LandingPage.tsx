@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { AppLink, Disclosure, Icon, Reveal, SectionHeading, Wordmark } from './primitives';
-import { contexts, originalVeil, principles, repository, steps, txs } from './content';
+import { contexts, demoPurpose, demoSlice, demoSteps, originalVeil, principles, repository, steps, txs } from './content';
 import './tokens.css';
 import './landing.css';
 import { Atmosphere, AtmosphereProvider, AtmosphereControl, PhotoPresence } from './atmosphere/Atmosphere';
@@ -31,7 +31,7 @@ function ArchiveArtwork() {
 }
 
 function Hero() {
-  return <section className="vl-hero vl-container" aria-labelledby="vl-title"><div className="vl-hero-copy"><p className="vl-eyebrow">INTENT PROTECTED<span className="vl-small-rule" aria-hidden="true" /></p><h1 id="vl-title">Privacy that feels<br /><em>intentional,</em><br />not hidden.</h1><p className="vl-hero-description">One verified root. One DAILY persona.<br />Confidential by default. Linkable only by consent.</p><div className="vl-hero-actions"><AppLink /><a className="vl-text-link" href="#experience">Explore the experience<Icon name="arrow-down" size={15} /></a></div><p className="vl-hero-footnote">UNLINK BY DEFAULT. LINK BY CONSENT.</p></div><ArchiveArtwork /></section>;
+  return <section className="vl-hero vl-container" aria-labelledby="vl-title"><div className="vl-hero-copy"><p className="vl-eyebrow">INTENT PROTECTED<span className="vl-small-rule" aria-hidden="true" /></p><h1 id="vl-title">Privacy that feels<br /><em>intentional,</em><br />not hidden.</h1><p className="vl-hero-purpose"><span className="vl-purpose-label"><i className="vl-live-dot" aria-hidden="true" />LIVE DEMO</span>{demoPurpose}</p><p className="vl-hero-description">One verified root. One DAILY persona.<br />Confidential by default. Linkable only by consent.</p><div className="vl-demo-strip" aria-label="What this demo does"><div className="vl-demo-strip-head"><span className="vl-micro">WHAT THIS DEMO DOES</span><span className="vl-demo-live"><i className="vl-live-dot" aria-hidden="true" />LIVE ON DEVNET</span></div><ol className="vl-demo-steps">{demoSteps.map((s, i) => <li key={s.action}><span className="vl-demo-step-num">0{i + 1}</span><span className="vl-demo-step-action">{s.action}</span><span className="vl-demo-step-amount">{s.amount}</span></li>)}</ol><p className="vl-demo-balance">Left in your private balance: <b>0.004 SOL</b></p><p className="vl-demo-slice">{demoSlice}</p></div><div className="vl-hero-actions"><AppLink>Run the live demo</AppLink><a className="vl-text-link" href="#experience">Explore the experience<Icon name="arrow-down" size={15} /></a></div><p className="vl-hero-footnote">UNLINK BY DEFAULT. LINK BY CONSENT.</p></div><ArchiveArtwork /></section>;
 }
 
 function PrincipleStrip() {
@@ -43,8 +43,8 @@ function Philosophy() {
 }
 
 function Experience() {
-  return <section id="experience" className="vl-section vl-container" aria-labelledby="vl-experience-title"><div className="vl-wide-heading"><SectionHeading index="02" label="EXPERIENCE" id="vl-experience-title" title={<>See what the explorer sees.<br />Then see what you see.</>}>One confidential transfer, from two sides of the key. The left side is public. The right side is yours.</SectionHeading><span className="vl-margin-note">SELECTIVE DISCLOSURE.<br />NOT ALL-OR-NOTHING ACCESS.</span></div><Reveal><div className="vl-preview">
-    <div className="vl-preview-top"><span className="vl-preview-label">DAILY · CONFIDENTIAL TRANSFER</span><span className="vl-micro">SOLANA DEVNET · LIVE LOOP · 2026-11-29</span></div>
+  return <section id="experience" className="vl-section vl-container" aria-labelledby="vl-experience-title"><div className="vl-wide-heading"><SectionHeading index="02" label="EXPERIENCE" id="vl-experience-title" title={<>See what the explorer sees.<br />Then see what you see.</>}>One private payment, from two sides of the key. The left side is public. The right side is yours.</SectionHeading><span className="vl-margin-note">SELECTIVE DISCLOSURE.<br />NOT ALL-OR-NOTHING ACCESS.</span></div><Reveal><div className="vl-preview">
+    <div className="vl-preview-top"><span className="vl-preview-label">DAILY · PRIVATE PAYMENT</span><span className="vl-micro">SOLANA DEVNET · LIVE LOOP · 2026-11-29</span></div>
     <div className="vl-preview-body">
       <div className="vl-preview-private">
         <p className="vl-eyebrow">PUBLIC EXPLORER VIEW</p>
@@ -59,26 +59,27 @@ function Experience() {
         <div className="vl-receipt-head"><span className="vl-micro">VEIL / PRIVATE PAY</span><span className="vl-micro">RECEIPT · DEVNET</span></div>
         <h3>0.003 SOL</h3>
         <dl>
-          <div><dt>Transfer</dt><dd>0.003 SOL · confidential</dd></div>
-          <div><dt>Shielded balance after loop</dt><dd>0.004 SOL</dd></div>
+          <div><dt>Payment</dt><dd>0.003 SOL · confidential</dd></div>
+          <div><dt>Left in your private balance</dt><dd>0.004 SOL</dd></div>
           <div><dt>Pool program</dt><dd>ring1GaL…ANW</dd></div>
           <div><dt>Network</dt><dd>Solana devnet</dd></div>
         </dl>
         <p className="vl-receipt-note"><Icon name="check" size={12} />Decrypted locally with your viewing key. An approved auditor sees the same.</p>
       </div>
     </div>
-    <div className="vl-preview-bottom"><p>Run the loop yourself — the buttons on /app execute the same flow on devnet, about 10 seconds warm.</p><AppLink>Open app</AppLink></div>
+    <div className="vl-preview-bottom"><p>Run it yourself — the buttons on /app run the same payment on devnet, about 10 seconds warm.</p><AppLink>Run the live demo</AppLink></div>
   </div></Reveal>
   <div className="vl-txblock">
     <p className="vl-eyebrow">ON-CHAIN PROOF</p>
-    <h3>Real transactions — Solana devnet, 2026-11-29.</h3>
+    <h3>Your receipt.</h3>
+    <p className="vl-tx-sub">The payment&rsquo;s paper trail — four real transactions, Solana devnet, 2026-11-29.</p>
     <div className="vl-txlist">{txs.map(tx => <div className="vl-txrow" key={tx.sig}><span className="vl-tx-label">{tx.label}</span><span className="vl-tx-amount">{tx.amount}</span><span className="vl-tx-sig">{tx.sig}</span><a href={tx.href} target="_blank" rel="noreferrer">Explorer<Icon name="arrow-up-right" size={12} /></a></div>)}</div>
-    <p className="vl-txnote">Deposit / transfer signatures were identified by execution order and the payer&rsquo;s signature history — see README.</p>
+    <p className="vl-txnote">Top-up / payment signatures were identified by execution order and the payer&rsquo;s signature history — see README.</p>
   </div></section>;
 }
 
 function Flow() {
-  return <section id="flow" className="vl-section vl-container vl-editorial-row" aria-labelledby="vl-flow-title"><SectionHeading index="03" label="THE FLOW" id="vl-flow-title" title={<>From intent{' '}<br />to control.</>}>A clear path from a private wallet to a sealed loop — run for real on devnet.</SectionHeading><ol className="vl-steps">{steps.map((step, index) => <li key={step.label}><span className="vl-step-number">0{index + 1}</span><h3>{step.label}</h3><p>{step.text}</p></li>)}</ol></section>;
+  return <section id="flow" className="vl-section vl-container vl-editorial-row" aria-labelledby="vl-flow-title"><SectionHeading index="03" label="THE FLOW" id="vl-flow-title" title={<>From intent{' '}<br />to control.</>}>A lunch payment, end to end — top up, pay privately, get change back. Run for real on devnet.</SectionHeading><ol className="vl-steps">{steps.map((step, index) => <li key={step.label}><span className="vl-step-number">0{index + 1}</span><h3>{step.label}</h3><p>{step.text}</p></li>)}</ol></section>;
 }
 
 function Contexts() {
@@ -86,13 +87,13 @@ function Contexts() {
 }
 
 function Boundaries() {
-  return <section id="boundaries" className="vl-section vl-container vl-editorial-row vl-boundaries" aria-labelledby="vl-boundaries-title"><SectionHeading index="05" label="BUILT IN THE OPEN" id="vl-boundaries-title" title={<>Trust needs{' '}<br />clear boundaries.</>}>A research prototype, not a promise of production anonymity. The original VEIL project lives at <a className="vl-inline-link" href={originalVeil} target="_blank" rel="noreferrer">github.com/sapgun/VEIL</a>.</SectionHeading><div className="vl-faq"><Disclosure question="What did this demo actually run?"><p>The full loop ran for real on Solana devnet, 2026-11-29: register a private wallet, deposit 0.01 SOL, confidential transfer 0.003 SOL, withdraw 0.003 SOL. All four signatures are linked above. The hosted site runs the same loop directly — no local setup needed.</p></Disclosure><Disclosure question="Is this anonymous?"><p>No. This is a research prototype built on the Helius Rings example code, which is unaudited and not for production use. It runs on devnet only, with test SOL, and a small anonymity set. VEIL is not a mixer and not a way around KYC/AML — it is confidential payment with auditor and viewing-key control.</p></Disclosure><Disclosure question="Does this reuse Midnight proofs?"><p>No. The Midnight VEIL baseline and this Solana demo share the idea — unlink by default, link only by consent — not the cryptography. Separate flows, separate proofs.</p><a className="vl-inline-link" href={repository} target="_blank" rel="noreferrer">Read the README<Icon name="arrow-up-right" size={14} /></a></Disclosure></div></section>;
+  return <section id="boundaries" className="vl-section vl-container vl-editorial-row vl-boundaries" aria-labelledby="vl-boundaries-title"><SectionHeading index="05" label="BUILT IN THE OPEN" id="vl-boundaries-title" title={<>Trust needs{' '}<br />clear boundaries.</>}>A research prototype, not a promise of production anonymity. The original VEIL project lives at <a className="vl-inline-link" href={originalVeil} target="_blank" rel="noreferrer">github.com/sapgun/VEIL</a>.</SectionHeading><div className="vl-faq"><Disclosure question="What did this demo actually run?"><p>The full payment ran for real on Solana devnet, 2026-11-29: open a private wallet, top up 0.01 SOL, pay 0.003 privately, get 0.003 back as change. All four signatures are linked above. The hosted site runs the same payment directly — no local setup needed.</p></Disclosure><Disclosure question="Is this anonymous?"><p>No. This is a research prototype built on the Helius Rings example code, which is unaudited and not for production use. It runs on devnet only, with test SOL, and a small anonymity set. VEIL is not a mixer and not a way around KYC/AML — it is confidential payment with auditor and viewing-key control.</p></Disclosure><Disclosure question="Does this reuse Midnight proofs?"><p>No. The Midnight VEIL baseline and this Solana demo share the idea — unlink by default, link only by consent — not the cryptography. Separate flows, separate proofs.</p><a className="vl-inline-link" href={repository} target="_blank" rel="noreferrer">Read the README<Icon name="arrow-up-right" size={14} /></a></Disclosure></div></section>;
 }
 
 function FinalCTA() {
-  return <section className="vl-final"><div className="vl-container vl-final-inner"><div className="vl-final-art" aria-hidden="true"><img src="/veil/envelope.svg" alt="" width="640" height="420" loading="lazy" /><img className="vl-final-seal" src="/veil/wax-seal.svg" alt="" width="220" height="220" loading="lazy" /></div><div><p className="vl-eyebrow">YOUR IDENTITY. YOUR TERMS.</p><h2>Go straight into the product.</h2></div><AppLink /></div></section>;
+  return <section className="vl-final"><div className="vl-container vl-final-inner"><div className="vl-final-art" aria-hidden="true"><img src="/veil/envelope.svg" alt="" width="640" height="420" loading="lazy" /><img className="vl-final-seal" src="/veil/wax-seal.svg" alt="" width="220" height="220" loading="lazy" /></div><div><p className="vl-eyebrow">YOUR IDENTITY. YOUR TERMS.</p><h2>Go straight into the product.</h2></div><AppLink>Run the live demo</AppLink></div></section>;
 }
 
 export default function LandingPage() {
-  return <AtmosphereProvider><div className="vl-site" data-veil-version="solana-private-pay"><Atmosphere /><a className="vl-skip" href="#vl-main">Skip to content</a><Header /><main id="vl-main"><Hero /><PrincipleStrip /><Philosophy /><Experience /><Flow /><Contexts /><Boundaries /><FinalCTA /></main><footer className="vl-footer vl-container"><Wordmark footer /><span>A MORE INTENTIONAL INTERNET.</span><div><AtmosphereControl /><a href={repository} target="_blank" rel="noreferrer">Honest limits<Icon name="arrow-up-right" size={12} /></a><a href={repository} target="_blank" rel="noreferrer">Source<Icon name="arrow-up-right" size={12} /></a></div></footer></div></AtmosphereProvider>;
+  return <AtmosphereProvider><div className="vl-site" data-veil-version="solana-private-pay"><Atmosphere /><a className="vl-skip" href="#vl-main">Skip to content</a><Header /><main id="vl-main"><Hero /><PrincipleStrip /><Philosophy /><Experience /><Flow /><Contexts /><Boundaries /><FinalCTA /></main><footer className="vl-footer vl-container"><Wordmark footer /><span>A MORE INTENTIONAL INTERNET.</span><div><AtmosphereControl /><a href="#boundaries">Honest limits</a><a href={repository} target="_blank" rel="noreferrer">Source<Icon name="arrow-up-right" size={12} /></a></div></footer></div></AtmosphereProvider>;
 }
