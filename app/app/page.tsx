@@ -203,8 +203,9 @@ export default function AppPage() {
       <h2>Real devnet transactions — 2026-11-29 local run</h2>
       <p className="fine">
         Run locally (register → deposit → confidential transfer → withdraw).
-        This hosted site cannot start a new loop — it shows these past
-        transactions and the live balance above.
+        {status?.canExecute
+          ? "This site can also start a new loop with the buttons above — it runs the same Rings flow directly on devnet."
+          : "This hosted site cannot start a new loop — it shows these past transactions and the live balance above."}
       </p>
       {PAST_TXS.map((tx) => (
         <p key={tx.sig} className="mono">

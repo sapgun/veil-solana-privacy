@@ -1,27 +1,26 @@
 import { NextResponse } from "next/server";
 import {
-  LOCAL_RUN_UNAVAILABLE_MESSAGE,
+  DIRECT_UNAVAILABLE_MESSAGE,
+  directRunAvailable,
   getPayerBalanceSol,
-  localRunAvailable,
   runExampleScript,
 } from "@/lib/rings";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 300;
+export const maxDuration = 60;
 
 /**
- * POST /api/sync — decrypts the shielded balance (sync_balance.ts).
- * On hosts without the local spike dir / pnpm (e.g. Vercel serverless),
- * fails fast with an honest message instead of hanging on a spawn.
+ * POST /api/sync — decrypts the shielded balance (sync_balance.ts flow,
+ * executed by calling @heliuslabs/spr directly — no subprocess).
  */
 export async function POST() {
-  const preflight = localRunAvailable();
+  const preflight = directRunAvailable();
   if (!preflight.ok) {
     return NextResponse.json({
       ok: false,
       mode: "live",
       balanceSol: await getPayerBalanceSol(),
-      error: LOCAL_RUN_UNAVAILABLE_MESSAGE,
+      error: DIRECT_UNAVAILABLE_MESSAGE,
     });
   }
   const balance = await getPayerBalanceSol();

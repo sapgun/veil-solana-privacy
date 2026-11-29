@@ -1,21 +1,22 @@
-// Server-only helpers. The Helius key lives in server env (.env.local) and
-// never reaches the browser. All Rings work runs on Solana devnet only.
-import { execFile } from "node:child_process";
-import { accessSync, constants as fsConstants, existsSync } from "node:fs";
-import { join } from "node:path";
-import { promisify } from "node:util";
-
-const execFileAsync = promisify(execFile);
+// Server-only helpers. The Helius key and payer key live in server env
+// (.env.local) and never reach the browser. All Rings work runs on Solana
+// devnet only.
+//
+// Since the Vercel direct-execution port, the demo loop runs by calling
+// @heliuslabs/spr directly (lib/spr-direct.ts) — no pnpm, no spike dir, no
+// shell-out — so the same code executes locally and on Vercel serverless.
+import {
+  DIRECT_UNAVAILABLE_MESSAGE,
+  directRunAvailable,
+  runDirectLoop,
+  syncDirectBalance,
+} from "@/lib/spr-direct";
 
 export const PAYER_ADDRESS =
   "4ReyXcbLd23LC9wW9576kxeU5hzJEJQk2aMiQp16dLhv";
 export const RING_PROGRAM_ID =
   "ring1GaLCuJnkUMVkX2JeZLTTX17wKsV4fZmPVzXANW";
 export const EXPLORER = "https://explorer.solana.com";
-export const SPIKE_DIR =
-  process.env.SPIKE_DIR ??
-  "/home/hatch/workspace/dev3pack-veil-solana-spike";
-export const TS_CLIENT_DIR = `${SPIKE_DIR}/privacy-ring-examples/typescript-client`;
 
 export const AMOUNTS = {
   depositSol: 0.01,
@@ -23,49 +24,7 @@ export const AMOUNTS = {
   withdrawSol: 0.003,
 };
 
-/**
- * Human message shown when the hosted site cannot execute a new Rings run.
- * The live site still shows the real devnet balance and the past real
- * transactions — it just cannot start a new loop from serverless.
- */
-export const LOCAL_RUN_UNAVAILABLE_MESSAGE =
-  "This hosted site shows the real devnet balance and the past real Rings transactions, but it cannot execute a new Rings run: the Helius example scripts and pnpm are not available in this serverless runtime. To run the deposit → confidential transfer → withdraw loop yourself, clone the repo and follow the local-run instructions in the README.";
-
-function findPnpm(): string | null {
-  // Same PATH augmentation the script spawn uses, so a local checkout where
-  // pnpm lives in ~/.local/bin is still detected.
-  const dirs = [
-    `${process.env.HOME ?? ""}/.local/bin`,
-    ...(process.env.PATH ?? "").split(":"),
-  ].filter(Boolean);
-  for (const dir of dirs) {
-    const candidate = join(dir, "pnpm");
-    try {
-      accessSync(candidate, fsConstants.X_OK);
-      return candidate;
-    } catch {
-      // not here
-    }
-  }
-  return null;
-}
-
-/**
- * Fast preflight (filesystem checks only, no subprocess, no network): can
- * this server actually run the Rings example scripts? True on a local
- * checkout, false on Vercel serverless where the spike dir and pnpm do not
- * exist. Callers must check this before spawning anything, so a hosted
- * request fails in milliseconds instead of hanging until a spawn timeout.
- */
-export function localRunAvailable(): { ok: boolean; reason?: string } {
-  if (!existsSync(TS_CLIENT_DIR)) {
-    return { ok: false, reason: `spike dir not found: ${TS_CLIENT_DIR}` };
-  }
-  if (!findPnpm()) {
-    return { ok: false, reason: "pnpm not found on this server" };
-  }
-  return { ok: true };
-}
+export { DIRECT_UNAVAILABLE_MESSAGE, directRunAvailable };
 
 function rpcUrl(): string {
   return (
@@ -119,69 +78,55 @@ export function extractSignatures(output: string): string[] {
 }
 
 /**
- * Run one of the Helius Rings example scripts (the exact code from the
- * privacy-ring-examples repo) with the server-side env. Only called when the
- * payer is funded; otherwise the caller returns demo mode without running.
+ * Run the Rings demo step directly (no subprocess). The `file` argument
+ * names the Helius example flow being executed, kept so the API routes are
+ * unchanged:
+ * - "deposit_transfer_withdraw.ts" -> deposit 0.01 -> confidential transfer
+ *   0.003 -> withdraw 0.003 (the full demo loop)
+ * - "sync_balance.ts" -> decrypt the shielded balance
  */
 export async function runExampleScript(
-  file: "deposit_transfer_withdraw.ts" | "sync_balance.ts" | "register_private_wallet.ts",
+  file: "deposit_transfer_withdraw.ts" | "sync_balance.ts",
 ): Promise<RunResult> {
-  // Fail fast on hosts that cannot run the scripts (e.g. Vercel serverless):
-  // never spawn pnpm into a ~4-minute timeout when the spike dir is absent.
-  const preflight = localRunAvailable();
+  const preflight = directRunAvailable();
   if (!preflight.ok) {
     return {
       ok: false,
       mode: "live",
       output: "",
       signatures: [],
-      error: `${LOCAL_RUN_UNAVAILABLE_MESSAGE} (detail: ${preflight.reason})`,
+      error: `${DIRECT_UNAVAILABLE_MESSAGE} (detail: ${preflight.reason})`,
     };
   }
-  const apiKey = process.env.HELIUS_API_KEY;
-  const payerKeypair =
-    process.env.DEVNET_PAYER_KEYPAIR ?? `${SPIKE_DIR}/payer.json`;
-  if (!apiKey) {
-    return {
-      ok: false,
-      mode: "demo",
-      output: "",
-      signatures: [],
-      error: "HELIUS_API_KEY is not set on the server.",
-    };
-  }
+  const log: string[] = [];
+  const signatures: string[] = [];
   try {
-    const { stdout, stderr } = await execFileAsync(
-      "pnpm",
-      ["example", `examples/${file}`],
-      {
-        cwd: TS_CLIENT_DIR,
-        timeout: 240_000,
-        maxBuffer: 10 * 1024 * 1024,
-        env: {
-          ...process.env,
-          API_KEY: apiKey,
-          ZOLANA_PAYER_KEYPAIR: payerKeypair,
-          PATH: `${process.env.HOME}/.local/bin:${process.env.PATH ?? ""}`,
-        },
-      },
-    );
-    const output = `${stdout}\n${stderr}`.trim();
+    if (file === "sync_balance.ts") {
+      const result = await syncDirectBalance();
+      return {
+        ok: true,
+        mode: "live",
+        output: result.log.join("\n"),
+        signatures: [],
+      };
+    }
+    const result = await runDirectLoop(log, signatures);
     return {
       ok: true,
       mode: "live",
-      output,
-      signatures: extractSignatures(output),
+      output: result.log.join("\n"),
+      signatures: result.signatures,
     };
   } catch (err) {
-    const e = err as { stdout?: string; stderr?: string; message?: string };
-    const output = `${e.stdout ?? ""}\n${e.stderr ?? ""}`.trim();
+    const e = err as { message?: string };
     return {
       ok: false,
       mode: "live",
-      output,
-      signatures: extractSignatures(output),
-      error: e.message ?? "example script failed",
+      // Keep partial progress (e.g. a deposit that landed before a later
+      // step failed) instead of swallowing it.
+      output: log.join("\n"),
+      signatures: [...new Set(signatures)],
+      error: e.message ?? "direct Rings run failed",
     };
   }
 }
