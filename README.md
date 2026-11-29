@@ -62,7 +62,7 @@ or an alternative faucet. Devnet only — never use a mainnet wallet or key.
 
 ## Deployed URL
 
-_TODO — deploy to Vercel before submitting._
+https://veil-solana-privacy.vercel.app/
 
 ## On-chain
 
