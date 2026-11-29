@@ -25,9 +25,9 @@ function SiteStatus() {
     return () => { cancelled = true; };
   }, []);
   if (state === 'loading') return <span className="vl-status"><span className="vl-status-dot" aria-hidden="true" />CHECKING LIVE STATUS…</span>;
-  if (state === 'error') return <span className="vl-status"><span className="vl-status-dot" aria-hidden="true" />STATUS UNAVAILABLE — THE DEMO MAY STILL RUN FROM /APP.</span>;
-  if (state === 'demo') return <span className="vl-status vl-status--demo"><span className="vl-status-dot" aria-hidden="true" />DEMO MODE — RUNS LOCALLY UNTIL THE WALLET IS FUNDED WITH DEVNET SOL.</span>;
-  return <span className="vl-status vl-status--live"><span className="vl-status-dot" aria-hidden="true" />LIVE — DEVNET{typeof balance === 'number' ? ` · WALLET ${balance} SOL` : ''} · RUNS ON THIS SITE</span>;
+  if (state === 'error') return <span className="vl-status"><span className="vl-status-dot" aria-hidden="true" />STATUS UNAVAILABLE.</span>;
+  if (state === 'demo') return <span className="vl-status vl-status--demo"><span className="vl-status-dot" aria-hidden="true" />DEMO MODE — DEVNET.</span>;
+  return <span className="vl-status vl-status--live"><span className="vl-status-dot" aria-hidden="true" />LIVE — DEVNET{typeof balance === 'number' ? ` · WALLET ${balance} SOL` : ''}</span>;
 }
 
 function Header() {
@@ -110,7 +110,7 @@ function Contexts() {
 }
 
 function Boundaries() {
-  return <section id="boundaries" className="vl-section vl-container vl-editorial-row vl-boundaries" aria-labelledby="vl-boundaries-title"><SectionHeading index="05" label="BUILT IN THE OPEN" id="vl-boundaries-title" title={<>Trust needs{' '}<br />clear boundaries.</>}>A research prototype, not a promise of production anonymity. The original VEIL project lives at <a className="vl-inline-link" href={originalVeil} target="_blank" rel="noreferrer">github.com/sapgun/VEIL</a>.</SectionHeading><div className="vl-faq" id="faq" aria-label="Frequently asked questions"><Disclosure question="What did this demo actually run?"><p>The full payment ran for real on Solana devnet, 2026-11-29: open a private wallet, top up 0.01 SOL, pay 0.003 privately, get 0.003 back as change. All four signatures are linked above. The hosted site runs the same payment directly — no local setup needed.</p></Disclosure><Disclosure question="Is this a mixer?"><p>No. The amount is hidden from the public record, but the sender and recipient are visible on the explorer, and an approved auditor can read the amount with the auditor key. VEIL is confidential payment with consent and auditor control — not a way to hide who paid whom, and not a way around KYC/AML.</p></Disclosure><Disclosure question="Is this on mainnet?"><p>No — Solana devnet only, with test SOL. Nothing on this site moves real money, and nothing here is a mainnet product.</p></Disclosure><Disclosure question="Is this anonymous?"><p>No. This is a research prototype built on the Helius Rings example code, which is unaudited and not for production use. It runs on devnet only, with test SOL, and a small anonymity set. VEIL is not a mixer and not a way around KYC/AML — it is confidential payment with auditor and viewing-key control.</p></Disclosure><Disclosure question="What does Veil add over the raw Helius Rings example?"><p>The Rings mechanism is Helius&rsquo;s, unchanged — the same shielded pool, the same Groth16 proofs. Veil adds the DAILY persona, the consent and auditor model, and a live website that runs the payment in your browser. The raw Helius example is scripts you run locally; this is the same cryptography wrapped in a product you can use.</p></Disclosure><Disclosure question="Can I run the payment myself?"><p>Yes. Open /app and press &ldquo;Pay for lunch — 0.003 SOL&rdquo;. About 10 seconds warm on devnet, and the receipt under the buttons is the on-chain proof. No wallet connection or sign-in needed — the demo wallet is funded with devnet SOL.</p></Disclosure><Disclosure question="What is Veil beyond this demo?"><p>This demo is one slice — the DAILY private-pay flow. The full Veil vision is an identity and consent platform: one verified root, separate contexts, selective disclosure, scoped authority — across Daily, API and DeFi. Those live in the Midnight baseline, not in this Solana demo.</p></Disclosure><Disclosure question="Does this reuse Midnight proofs?"><p>No. The Midnight VEIL baseline and this Solana demo share the idea — unlink by default, link only by consent — not the cryptography. Separate flows, separate proofs.</p><a className="vl-inline-link" href={repository} target="_blank" rel="noreferrer">Read the README<Icon name="arrow-up-right" size={14} /></a></Disclosure></div></section>;
+  return <section id="boundaries" className="vl-section vl-container vl-editorial-row vl-boundaries" aria-labelledby="vl-boundaries-title"><SectionHeading index="05" label="BUILT IN THE OPEN" id="vl-boundaries-title" title={<>Trust needs{' '}<br />clear boundaries.</>}>A research prototype, not a promise of production anonymity. The original VEIL project lives at <a className="vl-inline-link" href={originalVeil} target="_blank" rel="noreferrer">github.com/sapgun/VEIL</a>.</SectionHeading><div className="vl-faq" id="faq" aria-label="Frequently asked questions"><Disclosure question="Is this a mixer?"><p>No. Sender and recipient are visible on the explorer, and an approved auditor can read the amount. Confidential payment — not a way to hide who paid whom.</p></Disclosure><Disclosure question="Is this on mainnet?"><p>No — Solana devnet only, with test SOL. Nothing here moves real money.</p></Disclosure><Disclosure question="What does Veil add over the raw Helius Rings example?"><p>The Rings mechanism is Helius&rsquo;s, unchanged. Veil adds the DAILY persona, the consent and auditor model, and a live site that runs the payment for you.</p></Disclosure><Disclosure question="Can I run the payment myself?"><p>Yes — open /app and press &ldquo;Pay for lunch — 0.003 SOL&rdquo;. About 10 seconds warm on devnet.</p></Disclosure></div></section>;
 }
 
 function FinalCTA() {
@@ -119,33 +119,14 @@ function FinalCTA() {
 
 export default function LandingPage() {
   return <AtmosphereProvider><div className="vl-site" data-veil-version="solana-private-pay"><Atmosphere /><a className="vl-skip" href="#vl-main">Skip to content</a><Header /><main id="vl-main"><Hero /><PrincipleStrip /><Philosophy /><Experience /><Flow /><Contexts /><Boundaries /><FinalCTA /></main><footer className="vl-footer-full vl-container">
-    <div className="vl-footer-top">
-      <div className="vl-footer-brand">
-        <Wordmark footer />
-        <p className="vl-footer-motto">A MORE INTENTIONAL INTERNET.</p>
-        <p className="vl-footer-honest">Demo on Solana devnet. Not a mixer. No real funds. One slice of Veil, built on Helius Rings.</p>
-      </div>
-      <nav className="vl-footer-nav" aria-label="Footer">
-        <div className="vl-footer-col">
-          <p className="vl-micro">SITE</p>
-          <a href="#philosophy">Philosophy</a>
-          <a href="#experience">Experience</a>
-          <a href="#flow">Flow</a>
-          <a href="#contexts">Contexts</a>
-          <a href="#faq">FAQ</a>
-        </div>
-        <div className="vl-footer-col">
-          <p className="vl-micro">PROJECT</p>
-          <a href={repository} target="_blank" rel="noreferrer">Source on GitHub<Icon name="arrow-up-right" size={12} /></a>
-          <a href={docsUrl} target="_blank" rel="noreferrer">Docs — README<Icon name="arrow-up-right" size={12} /></a>
-          <a href={originalVeil} target="_blank" rel="noreferrer">Original VEIL<Icon name="arrow-up-right" size={12} /></a>
-          <a href={xProfile} target="_blank" rel="noreferrer">X · @0xSAPGUN<Icon name="arrow-up-right" size={12} /></a>
-        </div>
-      </nav>
+    <div className="vl-footer-brand">
+      <Wordmark footer />
+      <p className="vl-footer-motto">A MORE INTENTIONAL INTERNET.</p>
+      <p className="vl-footer-honest">Demo on Solana devnet. Not a mixer. No real funds. One slice of Veil, built on Helius Rings.</p>
     </div>
     <div className="vl-footer-bottom">
       <SiteStatus />
-      <div className="vl-footer-links"><AtmosphereControl /><a href="#boundaries">Honest limits</a><a href="/app">Run the live demo</a></div>
+      <div className="vl-footer-links"><AtmosphereControl /><a href={repository} target="_blank" rel="noreferrer">Source<Icon name="arrow-up-right" size={12} /></a><a href={docsUrl} target="_blank" rel="noreferrer">Docs<Icon name="arrow-up-right" size={12} /></a><a href={xProfile} target="_blank" rel="noreferrer">X · @0xSAPGUN<Icon name="arrow-up-right" size={12} /></a><a href="/app">Run the live demo</a></div>
     </div>
   </footer></div></AtmosphereProvider>;
 }
