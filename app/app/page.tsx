@@ -18,14 +18,29 @@ import {
   discardPersonaKey,
   exportPersonaBundle,
   importPersonaBundle,
+  addLinkRecord,
+  linkRecordsOf,
   loadStore,
   recordWithdrawal,
   revokePersona,
   saveStore,
   setActivePersona,
   suggestCodename,
+  updateLinkRecord,
   updateProfile,
 } from "@/lib/persona-store";
+import {
+  createLinkRecord,
+  DAILY_VERIFICATION_ADDRESS,
+  linkExpiryText,
+  recordHash,
+  revokeLink,
+  signRecordHash,
+  verifyLinkRecord,
+  type LinkCheck,
+  type LinkRecord,
+  type LinkScope,
+} from "@/lib/link-attestation";
 
 const PAYER = "4ReyXcbLd23LC9wW9576kxeU5hzJEJQk2aMiQp16dLhv";
 const PRIVATE_WALLET = "4N4vA7wKvCKzJPJuNbDmG3bHsQv6wrmdnDDT3QfzMyZx";
@@ -110,6 +125,13 @@ export default function AppPage() {
   const [importPass, setImportPass] = useState("");
   const [importFile, setImportFile] = useState<File | null>(null);
 
+  // Link consent records (Stage B): DAILY <-> API, off-chain, device-held.
+  const [linkBusy, setLinkBusy] = useState(false);
+  const [linkError, setLinkError] = useState<string | null>(null);
+  const [linkNotice, setLinkNotice] = useState<string | null>(null);
+  const [linkScope, setLinkScope] = useState<LinkScope>("audit");
+  const [linkChecks, setLinkChecks] = useState<Record<string, LinkCheck>>({});
+
   const refresh = useCallback(async () => {
     try {
       const res = await fetch("/api/status");
@@ -132,6 +154,128 @@ export default function AppPage() {
     store?.profiles[0] ??
     null;
   const apiPersona = store?.profiles.find((p) => p.type === "agent") ?? null;
+  const dailyProfile = store?.profiles.find((p) => p.id === "daily") ?? null;
+  const linkRecords: LinkRecord[] = apiPersona ? linkRecordsOf(apiPersona) : [];
+
+  // Re-verify every link record whenever the store changes — a persona
+  // revoke or an expiry flips the result without any record edit.
+  useEffect(() => {
+    let cancelled = false;
+    async function check() {
+      if (!store || !apiPersona || !dailyProfile) {
+        if (!cancelled) setLinkChecks({});
+        return;
+      }
+      const out: Record<string, LinkCheck> = {};
+      for (const r of linkRecordsOf(apiPersona)) {
+        out[r.id] = await verifyLinkRecord(
+          r,
+          dailyProfile.status,
+          apiPersona.status,
+          Date.now(),
+        );
+      }
+      if (!cancelled) setLinkChecks(out);
+    }
+    check();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store]);
+
+  function b64decode(input: string): Uint8Array {
+    const s = atob(input);
+    const out = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+    return out;
+  }
+
+  async function createLink() {
+    if (!store || !apiPersona || !dailyProfile) return;
+    setLinkError(null);
+    setLinkNotice(null);
+    if (!apiPersona.seedBase64) {
+      setLinkError(
+        "This persona has no key on this device — it can't sign a link. Create a fresh agent persona first.",
+      );
+      return;
+    }
+    if (apiPersona.status !== "active" || dailyProfile.status !== "active") {
+      setLinkError("Both personas need to be active to link them.");
+      return;
+    }
+    setLinkBusy(true);
+    try {
+      const now = Date.now();
+      const unsigned = createLinkRecord({
+        personaA: DAILY_VERIFICATION_ADDRESS,
+        personaAName: "DAILY",
+        personaB: apiPersona.shieldedSolanaAddress,
+        personaBName: apiPersona.name,
+        scope: linkScope,
+        verifier: "self",
+        nowMs: now,
+      });
+      // The API side signs on this device, with its own key.
+      const hash = await recordHash(unsigned);
+      const sigB = await signRecordHash(hash, b64decode(apiPersona.seedBase64));
+      const withB: LinkRecord = { ...unsigned, sigB };
+      // The DAILY side is signed by the demo server (the key lives there).
+      const res = await fetch("/api/link-sign", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ record: withB }),
+      });
+      const data = (await res.json()) as {
+        ok: boolean;
+        error?: string;
+        sigA?: string;
+        signerAddress?: string;
+      };
+      if (!data.ok || !data.sigA) {
+        setLinkError(data.error ?? "The demo server didn't sign the link.");
+        return;
+      }
+      if (data.signerAddress !== DAILY_VERIFICATION_ADDRESS) {
+        setLinkError("The demo server signed with an unexpected key — link not saved.");
+        return;
+      }
+      const complete: LinkRecord = { ...withB, sigA: data.sigA };
+      const check = await verifyLinkRecord(
+        complete,
+        dailyProfile.status,
+        apiPersona.status,
+        Date.now(),
+      );
+      if (!check.ok) {
+        setLinkError(`The finished record doesn't verify: ${check.reason ?? "unknown reason"}`);
+        return;
+      }
+      // The record lives in both personas' disclosures, on this device.
+      let next = addLinkRecord(store, apiPersona.id, complete);
+      next = addLinkRecord(next, dailyProfile.id, complete);
+      persist(next);
+      setLinkNotice(
+        `Link consent record made — ${apiPersona.name} and DAILY, scope ${linkScope}, good for 30 days. Both signatures check out.`,
+      );
+    } catch {
+      setLinkError("Could not reach the server to sign the DAILY side — try again.");
+    } finally {
+      setLinkBusy(false);
+    }
+  }
+
+  function breakLink(record: LinkRecord) {
+    if (!store || !apiPersona || !dailyProfile) return;
+    const now = Date.now();
+    let next = updateLinkRecord(store, apiPersona.id, record.id, (r) => revokeLink(r, now));
+    next = updateLinkRecord(next, dailyProfile.id, record.id, (r) => revokeLink(r, now));
+    persist(next);
+    setLinkNotice(
+      "Link broken. It no longer verifies. Anyone who already got the record still has what they saw — breaking it doesn't take that back.",
+    );
+  }
 
   function persist(next: PersonaStore) {
     setStore(next);
@@ -658,6 +802,119 @@ export default function AppPage() {
                 </div>
               </details>
             ) : null}
+          </>
+        )}
+      </section>
+
+      <section className="card persona-panel link-panel">
+        <p className="eyebrow">Link by consent · Stage B</p>
+        <h2>Link DAILY and the agent — by consent</h2>
+        <p className="fine">
+          A link consent record says the holders of both persona keys agreed
+          to be seen together, for one purpose. It is a record of consent,
+          not a proof — Solana can&apos;t prove two personas come from the
+          same root. The record stays on this device and is only shown to a
+          verifier you choose. Nothing goes on-chain.
+        </p>
+        {linkError ? (
+          <p className="run-error" role="alert">{linkError}</p>
+        ) : null}
+        {linkNotice ? <p className="statusline">{linkNotice}</p> : null}
+        {store === null ? (
+          <p className="fine">Loading personas…</p>
+        ) : !apiPersona ? (
+          <p className="fine">
+            Add an agent persona above first — a link needs two personas.
+          </p>
+        ) : (
+          <>
+            {linkRecords.length === 0 ? (
+              <>
+                <label className="field">
+                  What may this link be used for?
+                  <span className="field-row">
+                    <select
+                      value={linkScope}
+                      onChange={(e) => setLinkScope(e.target.value as LinkScope)}
+                      disabled={linkBusy}
+                    >
+                      <option value="audit">Audit — see the agent&apos;s spending next to DAILY</option>
+                      <option value="reputation">Reputation — count the agent&apos;s activity as DAILY&apos;s</option>
+                      <option value="settlement">Settlement — settle the agent&apos;s payments as DAILY</option>
+                    </select>
+                  </span>
+                  <span className="fine">Self-audit links are good for 30 days, then you make a new one.</span>
+                </label>
+                <div className="btnrow">
+                  <button className="btn" onClick={createLink} disabled={linkBusy || apiPersona.status !== "active"}>
+                    {linkBusy ? "Making the record…" : `Link ${apiPersona.name} to DAILY`}
+                  </button>
+                </div>
+                <p className="fine">
+                  Two signatures: yours on this device for {apiPersona.name}, and
+                  the demo server&apos;s for DAILY (its key lives on the server for
+                  now — a temporary demo structure, not the model).
+                </p>
+              </>
+            ) : (
+              <div className="persona-list">
+                {linkRecords.map((r) => {
+                  const check = linkChecks[r.id];
+                  const spentApi = apiPersona ? todaySpent(apiPersona, Date.now()) : 0;
+                  const spentDaily = dailyProfile ? todaySpent(dailyProfile, Date.now()) : 0;
+                  return (
+                    <div className="persona-row link-row" key={r.id}>
+                      <div className="persona-main">
+                        <p className="persona-name">
+                          {r.personaBName} ↔ {r.personaAName}{" "}
+                          <span className={check?.ok ? "pill ok" : "pill wait"}>
+                            {r.status === "revoked"
+                              ? "○ Broken"
+                              : check === undefined
+                                ? "○ Checking…"
+                                : check.ok
+                                  ? "● Signatures check out"
+                                  : "○ Doesn't verify"}
+                          </span>{" "}
+                          <span className="pill">Scope: {r.scope}</span>
+                        </p>
+                        <p className="fine">
+                          Link consent record · verifier: {r.verifier} ·{" "}
+                          {linkExpiryText(r, Date.now())}
+                          {check && !check.ok && check.reason ? ` · ${check.reason}` : ""}
+                        </p>
+                        <p className="fine mono">
+                          DAILY {r.personaA.slice(0, 8)}…{r.personaA.slice(-6)} ·{" "}
+                          {r.personaBName} {r.personaB.slice(0, 8)}…{r.personaB.slice(-6)}
+                        </p>
+                        {check?.ok ? (
+                          <p className="fine">
+                            Seen together for audit: {r.personaBName} spent{" "}
+                            {formatSol(spentApi)} today, DAILY spent{" "}
+                            {formatSol(spentDaily)} today.
+                          </p>
+                        ) : null}
+                        <p className="fine">
+                          Breaking this link stops it verifying. Anyone who
+                          already got the record still has what they saw.
+                        </p>
+                      </div>
+                      <div className="persona-actions">
+                        {r.status === "active" ? (
+                          <button
+                            className="btn ghost small"
+                            onClick={() => breakLink(r)}
+                            disabled={linkBusy}
+                          >
+                            Break the link
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </>
         )}
       </section>

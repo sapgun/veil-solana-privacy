@@ -90,7 +90,7 @@ function parseSecretBytes(value: unknown): Uint8Array | null {
   return Uint8Array.from(value.slice(0, 64));
 }
 
-async function loadPayerKey(): Promise<SigningKey> {
+export async function loadPayerKey(): Promise<SigningKey> {
   const fromJson = process.env.DEVNET_PAYER_KEYPAIR_JSON?.trim();
   if (fromJson) {
     const bytes = parseSecretBytes(JSON.parse(fromJson));

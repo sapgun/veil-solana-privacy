@@ -6,10 +6,12 @@
 import {
   SUGGESTED_DAILY_CAP_LAMPORTS,
   SUGGESTED_PER_TX_CAP_LAMPORTS,
+  type DisclosureEntry,
   type PersonaProfile,
   type PersonaStore,
   type StorageLocation,
 } from "./persona-policy";
+import { isLinkRecord, type LinkRecord } from "./link-attestation";
 
 export const STORE_KEY = "veil.personas.v1";
 export const DAILY_ID = "daily";
@@ -179,6 +181,42 @@ export function recordWithdrawal(
     withdrawSig: sig,
   }));
 }
+
+// ---------- Link consent records (Stage B) ----------
+// A record lives in the disclosures of BOTH personas it links, so either
+// side shows the connection. Old plain-string disclosures are left alone.
+
+/** The structured link records in a profile's disclosures. */
+export function linkRecordsOf(profile: PersonaProfile): LinkRecord[] {
+  return profile.disclosures.filter(isLinkRecord);
+}
+
+export function addLinkRecord(
+  store: PersonaStore,
+  id: string,
+  record: LinkRecord,
+): PersonaStore {
+  return updateProfile(store, id, (p) => ({
+    ...p,
+    disclosures: [...p.disclosures, record],
+  }));
+}
+
+export function updateLinkRecord(
+  store: PersonaStore,
+  id: string,
+  recordId: string,
+  update: (r: LinkRecord) => LinkRecord,
+): PersonaStore {
+  return updateProfile(store, id, (p) => ({
+    ...p,
+    disclosures: p.disclosures.map((d) =>
+      isLinkRecord(d) && d.id === recordId ? update(d) : d,
+    ),
+  }));
+}
+
+export type { DisclosureEntry };
 
 // ---------- Migration: encrypted export / import ----------
 // There is no server store in this app yet, so "server" storage is shown

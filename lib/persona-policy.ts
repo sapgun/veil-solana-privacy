@@ -1,6 +1,4 @@
-// Pure persona policy: types, caps, spend ledger. No imports — this module
-// runs in the browser, in Node tests, and anywhere else. Lamports are plain
-// numbers here (JSON-safe); convert to bigint only at the Rings boundary.
+import type { DisclosureEntry } from "./link-attestation";
 
 export type PersonaStatus = "active" | "revoked";
 export type PersonaType = "human" | "agent";
@@ -42,7 +40,12 @@ export interface PersonaProfile {
   /** Thin slice: the auditor is the user themselves (self-audit via viewing
    * key). No third-party auditor is attached. */
   auditor: "self" | null;
-  disclosures: string[];
+  /**
+   * Link consent records (Stage B) and older plain-string notes. String
+   * entries stay as they are — new records are structured LinkRecords.
+   * The store version stays 1; no migration runs over old entries.
+   */
+  disclosures: DisclosureEntry[];
   status: PersonaStatus;
   storage: StorageLocation;
   createdAt: number;
@@ -51,6 +54,8 @@ export interface PersonaProfile {
   withdrawnLamports: number | null;
   withdrawSig: string | null;
 }
+
+export type { DisclosureEntry } from "./link-attestation";
 
 export interface PersonaStore {
   version: 1;
