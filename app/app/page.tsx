@@ -1,0 +1,195 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+
+const PAYER = "4ReyXcbLd23LC9wW9576kxeU5hzJEJQk2aMiQp16dLhv";
+const EXPLORER = "https://explorer.solana.com";
+
+type Status = {
+  mode: "live" | "demo";
+  balanceSol: number | null;
+  funded: boolean;
+  explorer: string;
+};
+
+type Step = { name: string; amountSol: number; status: string; note?: string };
+
+export default function AppPage() {
+  const [status, setStatus] = useState<Status | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [steps, setSteps] = useState<Step[]>([
+    { name: "Deposit", amountSol: 0.01, status: "waiting" },
+    { name: "Confidential transfer", amountSol: 0.003, status: "waiting" },
+    { name: "Withdraw", amountSol: 0.003, status: "waiting" },
+  ]);
+  const [sigs, setSigs] = useState<string[]>([]);
+  const [log, setLog] = useState("");
+  const [decrypted, setDecrypted] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      const res = await fetch("/api/status");
+      setStatus(await res.json());
+    } catch {
+      setStatus(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  const demoSteps: Step[] = [
+    { name: "Deposit", amountSol: 0.01, status: "demo — simulated", note: "public: sender + amount visible" },
+    { name: "Confidential transfer", amountSol: 0.003, status: "demo — simulated", note: "public: sender + recipient only — amount hidden" },
+    { name: "Withdraw", amountSol: 0.003, status: "demo — simulated", note: "back to a public address" },
+  ];
+
+  async function runLoop() {
+    setBusy("run");
+    setLog("");
+    setSigs([]);
+    try {
+      const res = await fetch("/api/run", { method: "POST" });
+      const data = await res.json();
+      if (data.mode === "demo") {
+        setSteps(demoSteps);
+        setDecrypted("0.007 SOL (illustrative: 0.01 − 0.003)");
+        setLog(data.error ?? "Demo mode — payer not funded yet.");
+      } else {
+        setSteps([
+          { name: "Deposit", amountSol: 0.01, status: data.ok ? "confirmed on devnet" : "failed" },
+          { name: "Confidential transfer", amountSol: 0.003, status: data.ok ? "confirmed on devnet" : "failed" },
+          { name: "Withdraw", amountSol: 0.003, status: data.ok ? "confirmed on devnet" : "failed" },
+        ]);
+        setSigs(data.signatures ?? []);
+        setLog(data.output ?? data.error ?? "");
+        if (data.ok) setDecrypted("decrypted after sync — press Sync balance");
+      }
+    } catch (e) {
+      setLog(String(e));
+    } finally {
+      setBusy(null);
+      refresh();
+    }
+  }
+
+  async function sync() {
+    setBusy("sync");
+    try {
+      const res = await fetch("/api/sync", { method: "POST" });
+      const data = await res.json();
+      if (data.mode === "demo") {
+        setDecrypted("0.007 SOL (illustrative: 0.01 − 0.003)");
+        setLog(data.error ?? "");
+      } else {
+        setLog(data.output ?? data.error ?? "");
+        setDecrypted(data.ok ? "see log — decrypted balance from sync_balance.ts" : "sync failed — see log");
+      }
+    } catch (e) {
+      setLog(String(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const mode = status?.mode ?? "demo";
+
+  return (
+    <main className="wrap">
+      <Link href="/" className="fine">← VEIL Private Pay</Link>
+      <h1>Private Pay — devnet demo</h1>
+      <p>
+        <span className={mode === "live" ? "badge live" : "badge demo"}>
+          {mode === "live" ? "● LIVE — devnet" : "● DEMO MODE — payer not funded yet"}
+        </span>
+      </p>
+      <div className="statusline">
+        Payer (devnet only): <span className="mono">{PAYER}</span>
+        <br />
+        Balance:{" "}
+        {status === null
+          ? "checking…"
+          : status.balanceSol === null
+            ? "RPC unreachable — check the server"
+            : `${status.balanceSol} SOL`}
+        {" · "}
+        <a href={status?.explorer ?? `${EXPLORER}/address/${PAYER}?cluster=devnet`} target="_blank" rel="noreferrer">
+          Explorer ↗
+        </a>
+        <br />
+        <span className="fine">
+          {mode === "demo"
+            ? "Fund this address with devnet SOL (faucet.solana.com) and the same buttons run the real Rings flow. Until then every step below is simulated and labelled demo."
+            : "Funded. The buttons below run the real Helius Rings example on devnet."}
+        </span>
+      </div>
+
+      <div className="btnrow">
+        <button className="btn" onClick={runLoop} disabled={busy !== null}>
+          {busy === "run" ? "Running…" : "Run demo loop: deposit → transfer → withdraw"}
+        </button>
+        <button className="btn ghost" onClick={sync} disabled={busy !== null}>
+          {busy === "sync" ? "Syncing…" : "Sync balance / decrypt"}
+        </button>
+        <button className="btn ghost" onClick={refresh}>Check funding</button>
+      </div>
+
+      <h2>Steps</h2>
+      {steps.map((s) => (
+        <div className="card" key={s.name} style={{ marginBottom: 10 }}>
+          <h3>{s.name} — {s.amountSol} SOL</h3>
+          <p>Status: {s.status}</p>
+          {s.note ? <p>{s.note}</p> : null}
+        </div>
+      ))}
+
+      <h2>Public view vs my view</h2>
+      <div className="split">
+        <div className="card public-view">
+          <h3>Public explorer view</h3>
+          <p>Confidential transfer</p>
+          <p className="big">amount: ???</p>
+          <p className="fine">Asset + amount encrypted. Sender/recipient visible.</p>
+        </div>
+        <div className="card my-view">
+          <h3>My view (viewing key)</h3>
+          <p>Decrypted private balance</p>
+          <p className="big">{decrypted ?? "—"}</p>
+          <p className="fine">Only the owner (and an approved auditor) can read it.</p>
+        </div>
+      </div>
+
+      {sigs.length > 0 && (
+        <>
+          <h2>Devnet transactions</h2>
+          {sigs.map((sig) => (
+            <p key={sig} className="mono">
+              <a href={`${EXPLORER}/tx/${sig}?cluster=devnet`} target="_blank" rel="noreferrer">
+                {sig} ↗
+              </a>
+            </p>
+          ))}
+        </>
+      )}
+
+      {log && (
+        <>
+          <h2>Log</h2>
+          <pre className="log">{log}</pre>
+        </>
+      )}
+
+      <footer>
+        <p className="fine">
+          Devnet only — never mainnet. Amounts: deposit 0.01, transfer 0.003,
+          withdraw 0.003 SOL. Rings program{" "}
+          <span className="mono">ring1GaLCuJnkUMVkX2JeZLTTX17wKsV4fZmPVzXANW</span>.
+          Demo steps are labelled demo until the payer is funded; nothing here
+          fakes a transaction. Research prototype, not production anonymity.
+        </p>
+      </footer>
+    </main>
+  );
+}
