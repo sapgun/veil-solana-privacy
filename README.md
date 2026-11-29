@@ -24,13 +24,15 @@
 - VEIL extended to Solana via **Helius Privacy Rings** (shielded pool:
   UTXO notes + Groth16 proofs — this is **not** Monero-style ring signatures).
 - Landing page `/` + demo app `/app`.
-- Server-side API routes (`/api/status`, `/api/run`, `/api/sync`) call the
-  Helius Rings example scripts (`deposit_transfer_withdraw.ts`,
-  `sync_balance.ts`) with the Helius key kept server-side only — when the
-  server has the local spike checkout. A hosted deployment without it
-  (e.g. Vercel serverless) detects that up front and fails fast with an
-  honest message instead of hanging; it still shows the real balance and
-  the past real transactions below.
+- Server-side API routes (`/api/status`, `/api/run`, `/api/sync`) call
+  `@heliuslabs/spr` directly — the same deposit → confidential transfer →
+  withdraw flow as the Helius example scripts, but with no pnpm, no spike
+  checkout and no shell-out, so the loop executes on Vercel serverless as
+  well as locally. The Helius key and payer key stay server-side only
+  (payer key via `DEVNET_PAYER_KEYPAIR_JSON` env on Vercel, file path
+  locally). If the server env is missing either key, the routes fail fast
+  with an honest message instead of hanging; they still show the real
+  balance and the past real transactions below.
 - Demo loop: deposit 0.01 SOL → confidential transfer 0.003 SOL → withdraw
   0.003 SOL, with a split "public explorer view (amount ???)" vs "my view
   (decrypted balance)".
@@ -60,7 +62,8 @@ npm run dev                  # http://localhost:3000
 HELIUS_API_KEY=<your Helius API key>
 DEVNET_RPC_URL=https://devnet.helius-rpc.com/?api-key=<your Helius API key>
 DEVNET_PAYER_KEYPAIR=/absolute/path/to/devnet-only-payer.json
-SPIKE_DIR=/absolute/path/to/dev3pack-veil-solana-spike   # optional; default is the spike dir used during the hackathon
+# On Vercel, set DEVNET_PAYER_KEYPAIR_JSON instead (the payer.json
+# contents as a single-line JSON string) — no file path exists serverless.
 ```
 
 Fund the devnet payer (needs ≥ 0.2 SOL) at https://faucet.solana.com/
@@ -85,16 +88,23 @@ https://veil-solana-privacy.vercel.app/
     order plus the payer address's signature history, not individually
     parsed from the script output — verify them against the Explorer links
     above, not from this README's say-so.
+- Direct-execution verification runs (same loop, called via `@heliuslabs/spr`
+  directly — no example scripts). All three signatures of each run were
+  verified against the Helius devnet RPC (FOUND, `err: null`):
+  - Local run, 2026-11-29 ~14:00 KST (slots 527472970 → 527472988 →
+    527473000): deposit https://explorer.solana.com/tx/Q4co9wwnn5C3qQkRnSMfAkAHozmK2KWAy7eYb2jABvruSC23S2WGGRqtfBdUUFRyYftPchfjqYYYs3NwSdn4EKT?cluster=devnet, transfer https://explorer.solana.com/tx/23AdZfKqPhgocELiKdhXCi19yhPFEM5xCmKVKAYY1EtsU8o2Nfvnjbv2nveECxqmLKf7edM73tq2Avg9gdbx44JX?cluster=devnet, withdraw https://explorer.solana.com/tx/5gS4qS8W8gJVMcCs7pFvkGdpi5KPEf9yF7vCzNfD87tHbCRKrYa5cgyJnQ43hPAizjQYg4iKDJ1mxuL7cecUPAzP?cluster=devnet
+  - Vercel Preview run, 2026-11-29 ~14:08 KST (slots 527475006 → 527475018
+    → 527475029, 11.1s server-side): deposit https://explorer.solana.com/tx/43tPSkaY39aVEqrqyru381Bgv68y8zmdaUb6zy9TftHyWeonR3ktToidScyZ3cpZ1r5pCVk5oZezYp8yi34gffVW?cluster=devnet, transfer https://explorer.solana.com/tx/XeavG8thCQQncasZAXdMpaEyVKBuurzAG4g4ZLBUZto2cRjVnp9Yrb6rk5J1iDbdt4bBqL4QLV1f7CQuS4RUL3B?cluster=devnet, withdraw https://explorer.solana.com/tx/5NQBaVsiSKMnmDU6gqSHcnx577jTVPWmfeBA14Z9HKz48CkUcLdwbkgGUfKzHw9Vvw11u1keJffgU5rHAhLDjTy4?cluster=devnet
 
-## Live-site limitation
+## Live-site execution
 
-The deployed site at https://veil-solana-privacy.vercel.app/ shows the real
-devnet balance (`/api/status`) and the past real transactions above, but it
-does **not** execute new Rings runs: the Helius example scripts and pnpm do
-not exist in the Vercel serverless runtime. Pressing Run there returns
-within seconds with an honest message saying so. To execute the loop,
-clone this repo and follow "Run locally" below — the same buttons then run
-the real flow.
+The deployed site executes the Rings loop directly on the server
+(`/api/run`, `/api/sync`) when the server env is configured
+(`HELIUS_API_KEY` / `DEVNET_RPC_URL` + `DEVNET_PAYER_KEYPAIR_JSON` on
+Vercel). Verified on the Vercel Preview deployment (see the Preview run
+above). If the env is missing, the routes fail fast with an honest message
+instead of hanging — they still show the real balance and the past real
+transactions.
 
 ## Honest limitations
 
@@ -109,8 +119,9 @@ the real flow.
   user-registry `update_keys`), so they are expected to work. The loop ran
   for real on devnet on 2026-11-29 (transactions above), which exercised the
   Helius RPC + prover + indexer path end to end.
-- The hosted site does not execute new runs (see "Live-site limitation"
-  above) — it shows the real balance and past transactions only.
+- The loop executes directly on the server when the env is configured (see
+  "Live-site execution" above); without the server env it fails fast and
+  shows the real balance and past transactions only.
 - Anonymity set is the shielded pool's current users — small on devnet.
 - VEIL is **not a mixer** and **not a KYC/AML bypass**. Confidential amounts
   with auditor/viewing-key control is the point: private by default, linkable
