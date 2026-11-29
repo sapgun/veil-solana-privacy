@@ -23,6 +23,7 @@ p.lede { font-size:19px; color:var(--muted); max-width:640px; }
 .step { display:flex; gap:12px; margin:14px 0; }
 .step .n { flex:0 0 28px; height:28px; border-radius:50%; background:var(--panel); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-weight:700; }
 .fine { font-size:13px; color:var(--muted); }
+.tagline { font-size:20px; font-weight:700; letter-spacing:.04em; margin:2px 0 0; }
 .split { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
 @media (max-width:640px){ .split{ grid-template-columns:1fr; } }
 .public-view .big { color:var(--danger); }

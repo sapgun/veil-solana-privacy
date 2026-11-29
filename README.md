@@ -5,6 +5,8 @@
 >
 > Dev3pack 2026 submission — Solana devnet only. Research prototype, not production anonymity.
 
+**One-line pitch:** VEIL Private Pay lets one person pay on Solana without publishing the amount — private by default, linkable by consent through an auditor key.
+
 ## Baseline vs new work
 
 ### BASELINE — Sept–Oct 2026 (Midnight VEIL, existing project)

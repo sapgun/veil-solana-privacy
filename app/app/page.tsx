@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 
 const PAYER = "4ReyXcbLd23LC9wW9576kxeU5hzJEJQk2aMiQp16dLhv";
+const PRIVATE_WALLET = "4N4vA7wKvCKzJPJuNbDmG3bHsQv6wrmdnDDT3QfzMyZx";
 const EXPLORER = "https://explorer.solana.com";
 
 type Status = {
@@ -65,7 +66,7 @@ export default function AppPage() {
       const data = await res.json();
       if (data.mode === "demo") {
         setSteps(demoSteps);
-        setDecrypted("0.007 SOL (illustrative: 0.01 − 0.003)");
+        setDecrypted("0.007 SOL after transfer (illustrative, before withdraw) — 0.004 SOL after withdraw");
         setLog(data.error ?? "Demo mode — payer not funded yet.");
       } else {
         setSteps([
@@ -92,7 +93,7 @@ export default function AppPage() {
       const res = await fetch("/api/sync", { method: "POST" });
       const data = await res.json();
       if (data.mode === "demo") {
-        setDecrypted("0.007 SOL (illustrative: 0.01 − 0.003)");
+        setDecrypted("0.007 SOL after transfer (illustrative, before withdraw) — 0.004 SOL after withdraw");
         setLog(data.error ?? "");
       } else {
         // NB: `??` would keep an empty output string and swallow the error.
@@ -140,6 +141,16 @@ export default function AppPage() {
         </span>
       </div>
 
+      <div className="statusline">
+        Persona: <strong>DAILY</strong> — everyday payments (API and DEFI live in
+        the Midnight baseline, not in this Solana demo)
+        <br />
+        Private wallet (DAILY):{" "}
+        <a href={`${EXPLORER}/address/${PRIVATE_WALLET}?cluster=devnet`} target="_blank" rel="noreferrer">
+          <span className="mono">{PRIVATE_WALLET.slice(0, 12)}…{PRIVATE_WALLET.slice(-6)} ↗</span>
+        </a>
+      </div>
+
       <div className="btnrow">
         <button className="btn" onClick={runLoop} disabled={busy !== null}>
           {busy === "run" ? "Running…" : "Run demo loop: deposit → transfer → withdraw"}
@@ -174,6 +185,7 @@ export default function AppPage() {
           <p className="fine">Only the owner (and an approved auditor) can read it.</p>
         </div>
       </div>
+      <p className="fine">SELECTIVE DISCLOSURE. NOT ALL-OR-NOTHING ACCESS. A MOMENT, NOT YOUR WHOLE IDENTITY.</p>
 
       {sigs.length > 0 && (
         <>

@@ -5,11 +5,12 @@ export default function Landing() {
     <main className="wrap">
       <span className="badge">Dev3pack 2026 · Solana devnet · Research prototype</span>
       <h1>VEIL Private Pay</h1>
+      <p className="tagline">Unlink by Default. Link by Consent.</p>
       <p className="lede">
-        Private Solana payments with auditor and viewing-key control.
-        Your amounts stay yours — until you choose to show them.
+        One verified root. One DAILY persona for everyday payments — unlinkable
+        by default, linkable only when you approve it. Private Solana payments
+        with auditor and viewing-key control.
       </p>
-      <p className="fine">Unlink by Default. Link by Consent.</p>
 
       <div className="btnrow">
         <Link className="btn" href="/app">Open the demo app →</Link>
@@ -42,9 +43,37 @@ export default function Landing() {
           <h3>My view (viewing key)</h3>
           <p>Same transfer, decrypted locally</p>
           <p className="big">0.003 SOL</p>
-          <p className="fine">Only the owner — and an auditor they approve — can read the amount.</p>
+          <p className="fine">Transfer amount, decrypted locally. Shielded balance after the full loop: 0.004 SOL.</p>
         </div>
       </div>
+      <p className="fine">SELECTIVE DISCLOSURE. NOT ALL-OR-NOTHING ACCESS. A MOMENT, NOT YOUR WHOLE IDENTITY.</p>
+
+      <h2>Real transactions — Solana devnet, 2026-11-29</h2>
+      <p className="mono">
+        Register private wallet —{" "}
+        <a href="https://explorer.solana.com/tx/FzA6VSpdXvVRfUG5qWANxaT5gFTXbycFVsJ57zzfv3ZcZXSQCE1ZKw9hAZaYXv48F3jjaa6BJDskP49gng5jr6Q?cluster=devnet" target="_blank" rel="noreferrer">
+          FzA6VS…5jr6Q ↗
+        </a>
+      </p>
+      <p className="mono">
+        Deposit 0.01 SOL —{" "}
+        <a href="https://explorer.solana.com/tx/7yUoq1QR4fhP2i2WuXnvoSVzhW8VXpbrdX4R5gQtWvHaqTmNamaoUNBzFS6tc7FtFQRbBKmhQvz7mgnS4W8Ta3J?cluster=devnet" target="_blank" rel="noreferrer">
+          7yUoq1…8Ta3J ↗
+        </a>
+      </p>
+      <p className="mono">
+        Confidential transfer 0.003 SOL —{" "}
+        <a href="https://explorer.solana.com/tx/3cCf9FhFzWowdK5NeViK3vSQJw6P2AkfhRVxA6rCNz8p8GKdSYmajofBA1X5wzJwFweKxZt346CF92saC8C1ya3B?cluster=devnet" target="_blank" rel="noreferrer">
+          3cCf9F…C1ya3B ↗
+        </a>
+      </p>
+      <p className="mono">
+        Withdraw 0.003 SOL —{" "}
+        <a href="https://explorer.solana.com/tx/F3kPXdVPSa9HV4QJtLWGbEmkc3SjpdCw9KtmNdamJFmf5pXuGnJD8tVdfJe38Uekr4FjbyMSNCPdGHTDEsZC6r8?cluster=devnet" target="_blank" rel="noreferrer">
+          F3kPXd…sZC6r8 ↗
+        </a>
+      </p>
+      <p className="fine">Deposit / transfer signatures were identified by execution order and the payer&apos;s signature history — see README.</p>
 
       <h2>Built on</h2>
       <div className="grid">
