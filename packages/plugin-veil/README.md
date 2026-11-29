@@ -112,6 +112,80 @@ back to `dryRun:true` and the intervention is logged.
   balance unchanged through the blocked attempts (5.6327718 SOL),
   zero chain activity.
 
+## MCP server (stdio) — 2026-11-30
+
+`src/mcp-server.ts` exposes the same 3 actions as MCP tools over
+stdio, via `@solana-agent-kit/adapter-mcp` 2.0.7
+(`createMcpServer` / `startMcpServer`). Any MCP client (Claude
+Desktop, Cursor, Cline, ...) can call them. Entry: `node
+packages/plugin-veil/dist/mcp-server.js`, or `npm run mcp -w
+@veil/plugin-veil`. The package also declares a `veil-mcp` bin
+(`./dist/mcp-server.js`).
+
+```jsonc
+// Claude Desktop config example (mcpServers):
+{
+  "veil-mcp": {
+    "command": "node",
+    "args": ["/absolute/path/to/veil-solana-privacy/packages/plugin-veil/dist/mcp-server.js"]
+  }
+}
+```
+
+The server loads the repo-root `.env.local` itself (HELIUS_API_KEY /
+DEVNET_RPC_URL / DEVNET_PAYER_KEYPAIR, same loader as
+`scripts/*.mjs`, values never printed). The SAK agent instance it
+passes to the adapter is a throwaway unfunded wallet — the VEIL
+handlers never use it.
+
+**Dry-run only, by construction.** `VEIL_PRIVATE_PAY` and
+`VEIL_CHECK_RECEIPT` are wrapped before the adapter sees them: a
+`dryRun:false` input is refused in-band (`{ ok:false, error:
+"...runs dryRun only..." }`, no chain call, no funds moved) and any
+other input is forced to `dryRun:true`. `VEIL_CREATE_PERSONA` is
+local-only and passes through unchanged. There is no live path
+through this server at all — the guard sits in front of the
+handlers, not in a prompt. stdio rule: nothing but MCP JSON-RPC
+goes to stdout; diagnostics go to stderr.
+
+**Verification:** `scripts/mcp-smoke.mjs` (`npm run mcp:smoke -w
+@veil/plugin-veil`) speaks real JSON-RPC over stdio — **8/8 PASS**
+2026-11-30: `initialize` (serverInfo `veil-mcp`), `tools/list`
+(exactly the 3 tools), create persona (ok, no seed), 0.01 SOL
+dryRun blocked by the per-tx cap, 0.001 SOL dryRun passed policy,
+`dryRun:false` refused by the guard, receipt dryRun verified
+offline (signature valid, amount == price, chainChecks notRun).
+Regressions clean the same day: plugin dryRun 27/27,
+`sak-agent-run.mjs` 9/9, `next build` passes.
+
+**Compatibility notes (measured, not assumed):**
+- adapter-mcp 2.0.7 installed with no conflicts: SAK 2.0.10 (plugin
+  level), `@modelcontextprotocol/sdk` 1.32.2 (adapter wants
+  `^1.7.0`), single deduped zod 3.25.76. The adapter bundles its
+  own nested `solana-agent-kit@2.0.9` (its exact dependency) next
+  to the plugin's 2.0.10 — two copies coexist; the server casts
+  the agent instance to the adapter's expected type because the two
+  `SolanaAgentKit` classes have separate private `plugins`
+  declarations (TS rejects the 2.0.10 instance otherwise). At
+  runtime the adapter only passes the instance through to
+  `action.handler()`, which ignores it.
+- **ZodOptional quirk (adapter bug, worked around in
+  `mcp-server.ts`, plugin schemas untouched):** adapter-mcp's
+  `zodToMCPShape` unwraps top-level `ZodOptional` fields before
+  handing the shape to the MCP SDK, so the SDK sees bare
+  `ZodString`/`ZodNumber` and rejects a call that omits them
+  (`Required at personaAddress`). `ZodDefault` fields survive,
+  which is why create-persona / private-pay worked. The server
+  rewrites each top-level `ZodOptional` field as
+  `z.union([inner, z.undefined()])` — the adapter does not unwrap
+  unions, the union `isOptional()` is true, and a missing key
+  parses to absent, so the real handler re-parses it as
+  `undefined` (identical behaviour). This bit
+  `VEIL_CHECK_RECEIPT` (five optional fields); nested optionals
+  inside `linkRecord` are unaffected.
+- **Unverified:** a real MCP client connection (Claude Desktop,
+  Cursor, Cline). Only the JSON-RPC smoke test ran here.
+
 ## Env contract (server side)
 
 Same as `@veil/sdk/server`: `HELIUS_API_KEY` or `DEVNET_RPC_URL`,

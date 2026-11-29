@@ -18,6 +18,47 @@ separate repo, NOT published to npm (yet). Reasons:
   this repo needs it. The package is already shaped for it (three
   entries, `exports` map, `engines: node >= 20`).
 
+## Publishing to npm — ready, not yet published (2026-11-30)
+
+Package prep is done; the actual publish is a separate step because
+this environment is not logged in to npm (`npm whoami` -> ENEEDAUTH).
+
+- **Name check (2026-11-30):** `npm view @veil/sdk` -> 404, the name
+  is free. The `@veil` scope itself is unclaimed (registry org
+  endpoint `/-/org/veil` -> 404), so the first publish creates the
+  scope. Alternatives if the scope is taken by the time of publish
+  (both also 404 on 2026-11-30, suggestions only — the package name
+  was NOT changed): unscoped `veil-sdk`, or `@sapgun/veil-sdk`.
+- **package.json prep done:** `"private": true` removed; `files:
+  ["dist"]` (README + package.json are always included by npm);
+  `repository` (git URL + `packages/veil-sdk` directory), `homepage`,
+  `keywords`, and `publishConfig: { "access": "public" }` — a new
+  scoped package defaults to restricted (private) without it.
+  Version stays **0.1.0** (no bump without a user decision).
+- **Dry-run verification (2026-11-30):** `npm pack --dry-run` ->
+  **42 files, 40.1 kB tarball, 140.0 kB unpacked**, shasum
+  `2ce0cf313c698bd3640cb555972f6116ad3544ba` — README.md +
+  package.json + 40 `dist/` files (JS + `.d.ts`). **No secrets in
+  the tarball**: zero matches for `payer.json`, `.env`,
+  `node_modules`, `.git`.
+- **Open before the real publish (user's call):**
+  1. **License.** The repo has NO `LICENSE` file and no `license`
+     field anywhere — none was invented here. Pick one (MIT or
+     Apache-2.0), add the `LICENSE` file at the repo root and the
+     `"license"` field to this package.json before publishing.
+  2. **npm login.** `npm login` (or `npm adduser`) on the user's
+     machine, or an npm token with publish permission for the `@veil`
+     scope. This environment has no npm credentials and none were
+     created.
+- **Publish commands (after login + license):**
+  ```sh
+  npm run build -w @veil/sdk
+  npm publish -w @veil/sdk        # publishConfig already sets access: public
+  ```
+  Verify after: `npm view @veil/sdk version` should print `0.1.0`.
+  `@veil/plugin-veil` is NOT publish-prepped (still `"private":
+  true`) — it needs the same treatment when its turn comes.
+
 ## Build
 
 `tsc` (already a devDependency of the app — no new build tool was
