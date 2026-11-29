@@ -182,6 +182,10 @@ let sellerKeypair: ShieldedKeypair | null = null;
 
 export async function getSellerKeypair(): Promise<ShieldedKeypair> {
   if (sellerKeypair) return sellerKeypair;
+  // ShieldedKeypair.fromKeypair needs the Poseidon hasher loaded
+  // (role expansion hashes); without this a cold server throws
+  // KEYPAIR_POSEIDON on the first 402.
+  await ensurePoseidon();
   const payerSigning = await loadPayerKey();
   const seed = payerSigning.secretBytes();
   const derived = createHash("sha256")

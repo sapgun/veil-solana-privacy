@@ -339,14 +339,22 @@ export async function x402ResourceGet(
   const resourceUrl = `${url.pathname}`;
   const signatureHeader = req.headers.get("payment-signature");
   if (!signatureHeader) {
-    const body = await buildPaymentRequired(priceLamports);
-    return NextResponse.json(
-      { paymentRequired: body },
-      {
-        status: 402,
-        headers: { "payment-required": paymentRequiredHeader(body) },
-      },
-    );
+    try {
+      const body = await buildPaymentRequired(priceLamports);
+      return NextResponse.json(
+        { paymentRequired: body },
+        {
+          status: 402,
+          headers: { "payment-required": paymentRequiredHeader(body) },
+        },
+      );
+    } catch (err) {
+      const e = toVeilError(err);
+      return NextResponse.json(
+        { ok: false, error: e.message, code: e.code },
+        { status: 500 },
+      );
+    }
   }
   try {
     const presented = parsePaymentSignature(signatureHeader);

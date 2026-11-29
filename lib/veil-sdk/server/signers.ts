@@ -9,11 +9,22 @@
 import { getPublicKeyAsync, signAsync } from "@noble/ed25519";
 import {
   ShieldedKeypair,
+  initializePoseidon,
   type TransactionSigner,
 } from "@heliuslabs/spr";
 import { loadPayerKey } from "../../persona-withdraw";
 import { base58Encode } from "../../link-attestation";
 import type { VeilSigner } from "../core/signer";
+
+// Same memoized Poseidon guard as payments.ts / persona-withdraw.ts.
+// ShieldedKeypair.fromKeypair needs the hasher loaded; without this a
+// cold server throws KEYPAIR_POSEIDON. Kept local (not imported from
+// payments.ts) to avoid a payments <-> signers import cycle.
+let poseidonReady: Promise<void> | null = null;
+function ensurePoseidon(): Promise<void> {
+  poseidonReady ??= initializePoseidon();
+  return poseidonReady;
+}
 
 export interface ServerPayerSigner extends VeilSigner {
   /** @solana/kit signer for fee-paying (kit bridge, server-only). */
@@ -28,6 +39,7 @@ export async function serverPayerSigner(): Promise<ServerPayerSigner> {
   if (seed.length !== 32) {
     throw new Error("The demo server key is not a 32-byte seed.");
   }
+  await ensurePoseidon();
   const keypair = ShieldedKeypair.fromKeypair(signing);
   const address = base58Encode(await getPublicKeyAsync(seed));
   return {
