@@ -92,6 +92,9 @@ p.lede { font-size: 18px; color: var(--muted); max-width: 600px; margin: 0 0 8px
   letter-spacing: 0.03em; margin: 0 0 14px; color: var(--parchment);
 }
 .fine { font-size: 13px; color: var(--muted); }
+
+/* Visible run failure — plain language, never a spinner forever or a raw trace. */
+.run-error { margin-top: 14px; padding: 10px 14px; border: 1px solid rgba(224, 120, 86, 0.5); border-radius: 6px; background: var(--danger-dim); color: var(--danger); font-size: 14px; line-height: 1.55; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; word-break: break-all; }
 
 /* ---------- hero ---------- */

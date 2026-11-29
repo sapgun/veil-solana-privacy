@@ -68,6 +68,7 @@ export default function AppPage() {
   const [log, setLog] = useState("");
   const [privateBalance, setPrivateBalance] = useState<string | null>(null);
   const [privateNote, setPrivateNote] = useState<string | null>(null);
+  const [runError, setRunError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -101,6 +102,7 @@ export default function AppPage() {
         if (!silent) setLog(data.output || data.error || "");
       }
     } catch (e) {
+      setPrivateNote("Could not reach the server — try again.");
       if (!silent) setLog(String(e));
     } finally {
       if (!silent) setBusy(null);
@@ -110,6 +112,7 @@ export default function AppPage() {
   async function payForLunch() {
     setBusy("pay");
     setLog("");
+    setRunError(null);
     setSigs([]);
     setSteps([
       { ...FRESH_STEPS[0], status: "in progress" },
@@ -135,6 +138,9 @@ export default function AppPage() {
         setSigs(newSigs);
         // NB: `??` would keep an empty output string and swallow the error.
         setLog(data.output || data.error || "");
+        if (!data.ok) {
+          setRunError("The payment didn't go through — try again. If it keeps failing, the run log in Technical details has the details.");
+        }
         if (data.ok) {
           refresh();
           // Decrypt the change that stayed private, so "My private balance" updates.
@@ -142,6 +148,7 @@ export default function AppPage() {
         }
       }
     } catch (e) {
+      setRunError("Could not reach the server — check your connection and try again.");
       setLog(String(e));
       setSteps(FRESH_STEPS.map((s) => ({ ...s, status: "not run" as StepStatus })));
     } finally {
@@ -222,6 +229,9 @@ export default function AppPage() {
         <p className="fine" style={{ marginTop: 12 }}>
           A real payment takes ~10s warm, up to ~45s on a cold start. Nothing here fakes a transaction.
         </p>
+        {runError ? (
+          <p className="run-error" role="alert">{runError}</p>
+        ) : null}
         {mode === "demo" ? (
           <p className="fine">
             Demo mode — fund {PAYER.slice(0, 8)}… with devnet SOL at faucet.solana.com and the same buttons run the real payment.
@@ -356,6 +366,15 @@ export default function AppPage() {
           Demo funds, not real money. One slice of Veil — the DAILY
           private-pay flow, built on Helius Rings. Research prototype, not
           production anonymity.
+        </p>
+        <p className="fine" style={{ marginTop: 12 }}>
+          <Link href="/">VEIL Private Pay</Link>
+          {" · "}
+          <a href="https://github.com/sapgun/veil-solana-privacy" target="_blank" rel="noreferrer">Source on GitHub ↗</a>
+          {" · "}
+          <a href="https://github.com/sapgun/veil-solana-privacy#readme" target="_blank" rel="noreferrer">Docs ↗</a>
+          {" · "}
+          <a href="https://x.com/0xSAPGUN" target="_blank" rel="noreferrer">X · @0xSAPGUN ↗</a>
         </p>
       </footer>
     </main>

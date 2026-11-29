@@ -332,3 +332,27 @@
   .vl-hero-still { width: 170px; top: 2px; padding: 7px 7px 0; }
   .vl-hero-still figcaption { padding: 7px 0 8px; }
 }
+/* Compact footer — brand, honest line, one link row, live status. */
+.vl-footer-full { border-top: 1px solid var(--vl-line); padding: 44px 0 34px; color: var(--vl-muted); }
+.vl-footer-brand { max-width: 340px; }
+.vl-footer-brand .vl-wordmark--footer { display: block; margin-bottom: 14px; }
+.vl-footer-motto { font: 8px var(--vl-mono); letter-spacing: .12em; color: var(--vl-muted); margin: 0; }
+.vl-footer-honest { margin-top: 14px; font-size: 12px; line-height: 1.8; color: var(--vl-muted); }
+.vl-footer-bottom { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--vl-line); font-size: 11px; }
+.vl-footer-links { display: flex; gap: 25px; align-items: center; flex-wrap: wrap; }
+.vl-footer-links a { display: inline-flex; align-items: center; gap: 5px; color: var(--vl-muted); white-space: nowrap; }
+.vl-footer-links a:hover { color: var(--vl-text); }
+
+/* Live status line — fed from /api/status, never a faked green light. */
+.vl-status { display: inline-flex; align-items: center; gap: 8px; font: 10px/1.6 var(--vl-mono); letter-spacing: .08em; color: var(--vl-muted); }
+.vl-status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--vl-dim); flex: 0 0 auto; }
+.vl-status--live { color: var(--vl-success); }
+.vl-status--live .vl-status-dot { background: var(--vl-success); }
+.vl-status--demo { color: var(--vl-paper); }
+.vl-status--demo .vl-status-dot { background: var(--vl-paper); }
+
+@media (max-width: 700px) {
+  .vl-footer-full { padding: 36px 0 28px; }
+  .vl-footer-bottom { flex-direction: column; align-items: flex-start; gap: 14px; }
+  .vl-footer-links { gap: 12px 20px; }
+}
