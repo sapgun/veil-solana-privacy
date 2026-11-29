@@ -120,14 +120,19 @@ async function loadPayerKeypairBytes(): Promise<Uint8Array> {
   const payerPath = isAbsolute(rawPath)
     ? rawPath
     : resolve(process.cwd(), rawPath);
+  // The local path is a dev fallback; never leak it in an error shown to
+  // the browser — on a server without the key configured (e.g. a Vercel
+  // preview without DEVNET_PAYER_KEYPAIR_JSON) say so plainly.
   if (!existsSync(payerPath)) {
-    throw new Error(`no payer keypair at ${payerPath}`);
+    throw new Error(
+      "the demo server has no payer key configured (set DEVNET_PAYER_KEYPAIR_JSON)",
+    );
   }
   const bytes = parseSecretBytes(
     JSON.parse(await readFile(payerPath, "utf8")),
   );
   if (!bytes) {
-    throw new Error(`invalid Solana keypair at ${payerPath}`);
+    throw new Error("the configured payer keypair is not valid");
   }
   return bytes;
 }
