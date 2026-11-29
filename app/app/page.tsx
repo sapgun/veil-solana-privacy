@@ -198,8 +198,10 @@ export default function AppPage() {
               <span className="pill">{status?.canExecute ? "Runs on this site" : "Runs locally"}</span>
             </p>
             <p className="fine">Devnet SOL that funds the payment. Not real money.</p>
-            {status === null || status.balanceSol === null ? (
-              <p className="fine">Could not reach the network — check the server.</p>
+            {status === null ? (
+              <p className="fine">Could not reach the server — check your connection and try again.</p>
+            ) : status.balanceSol === null ? (
+              <p className="fine">No balance to show yet — the demo wallet needs devnet SOL.</p>
             ) : null}
           </div>
           <div>
