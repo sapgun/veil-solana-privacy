@@ -2,6 +2,8 @@ import type { IconName } from './icon-paths';
 
 export const repository = 'https://github.com/sapgun/veil-solana-privacy';
 export const originalVeil = 'https://github.com/sapgun/VEIL';
+export const docsUrl = 'https://github.com/sapgun/veil-solana-privacy#readme';
+export const xProfile = 'https://x.com/0xSAPGUN';
 
 /** Plain-language purpose line, shown directly under the hero headline.
  * The lunch is an illustrative scenario — the money is devnet demo funds. */
