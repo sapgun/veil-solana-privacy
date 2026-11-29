@@ -3,6 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  CT_DECIMALS,
+  CT_MINT,
+  type CtReceipt,
+  type CtState,
+} from "@/lib/confidential-token-client";
+import {
   DEMO_TRANSFER_LAMPORTS,
   SUGGESTED_DAILY_CAP_LAMPORTS,
   SUGGESTED_PER_TX_CAP_LAMPORTS,
@@ -131,6 +137,13 @@ export default function AppPage() {
   const [linkNotice, setLinkNotice] = useState<string | null>(null);
   const [linkScope, setLinkScope] = useState<LinkScope>("audit");
   const [linkChecks, setLinkChecks] = useState<Record<string, LinkCheck>>({});
+
+  // Confidential token (Stage B): Token-2022 confidential transfer on a
+  // demo mint, with a VEIL auditor key that decrypts transfer amounts.
+  const [ctState, setCtState] = useState<CtState | null>(null);
+  const [ctReceipt, setCtReceipt] = useState<CtReceipt | null>(null);
+  const [ctBusy, setCtBusy] = useState(false);
+  const [ctError, setCtError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -275,6 +288,38 @@ export default function AppPage() {
     setLinkNotice(
       "Link broken. It no longer verifies. Anyone who already got the record still has what they saw — breaking it doesn't take that back.",
     );
+  }
+
+  const refreshCt = useCallback(async () => {
+    try {
+      const res = await fetch("/api/confidential-token");
+      const data = await res.json();
+      if (data.ok) setCtState(data as CtState);
+    } catch {
+      setCtState(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshCt();
+  }, [refreshCt]);
+
+  async function runConfidential() {
+    setCtError(null);
+    setCtBusy(true);
+    try {
+      const res = await fetch("/api/confidential-token", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error ?? "Confidential transfer failed.");
+      }
+      setCtReceipt(data as CtReceipt);
+      await refreshCt();
+    } catch (e) {
+      setCtError((e as Error)?.message ?? "Confidential transfer failed.");
+    } finally {
+      setCtBusy(false);
+    }
   }
 
   function persist(next: PersonaStore) {
@@ -917,6 +962,91 @@ export default function AppPage() {
             )}
           </>
         )}
+      </section>
+
+      <section className="card persona-panel ct-panel">
+        <p className="eyebrow">Confidential tokens · Stage B</p>
+        <h2>Amounts stay hidden, too</h2>
+        <p className="fine">
+          The shielded pool hides who pays whom. Token-2022 confidential
+          transfers hide how much. This demo mint carries a VEIL auditor key
+          — the auditor can decrypt the amount of a transfer, and only that.
+          It can&apos;t see balances, and it can&apos;t move anything.
+        </p>
+        {ctState ? (
+          <p className="fine mono">
+            Demo mint {CT_MINT.slice(0, 8)}…{CT_MINT.slice(-6)} ·{" "}
+            source public {ctState.sourcePublicTokens} · source confidential{" "}
+            {ctState.sourceConfidentialAvailable} tokens
+            {ctState.sourceConfidentialPending !== "0"
+              ? ` (+${ctState.sourceConfidentialPending} pending)`
+              : ""}
+          </p>
+        ) : (
+          <p className="fine">Loading the demo mint…</p>
+        )}
+        {ctError ? (
+          <p className="run-error" role="alert">{ctError}</p>
+        ) : null}
+        <div className="btnrow">
+          <button className="btn" onClick={runConfidential} disabled={ctBusy}>
+            {ctBusy
+              ? "Running… this takes a while"
+              : "Run a confidential transfer — 10 tokens"}
+          </button>
+        </div>
+        <p className="fine">
+          One run: deposit 100 tokens, transfer 10 to a fresh recipient,
+          auditor decrypts the 10 from the on-chain instruction, recipient
+          withdraws 10. Devnet demo tokens only.
+        </p>
+        {ctReceipt ? (
+          <div className="ct-receipt">
+            <p className="fine">
+              Auditor saw: <strong>{ctReceipt.auditorDecryptedTokens} tokens</strong>{" "}
+              — the transfer amount only, not a balance.
+            </p>
+            <p className="fine mono">
+              Transfer{" "}
+              <a
+                href={`https://explorer.solana.com/tx/${ctReceipt.transferSig}?cluster=devnet`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {ctReceipt.transferSig.slice(0, 12)}…
+              </a>{" "}
+              · Deposit{" "}
+              <a
+                href={`https://explorer.solana.com/tx/${ctReceipt.depositSig}?cluster=devnet`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {ctReceipt.depositSig.slice(0, 12)}…
+              </a>{" "}
+              · Withdraw{" "}
+              <a
+                href={`https://explorer.solana.com/tx/${ctReceipt.withdrawSig}?cluster=devnet`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {ctReceipt.withdrawSig.slice(0, 12)}…
+              </a>
+            </p>
+            <p className="fine">
+              After: source public {ctReceipt.sourcePublicTokensAfter} ·
+              source confidential {ctReceipt.sourceConfidentialAvailableAfter} ·
+              recipient confidential {ctReceipt.recipientConfidentialAvailableAfter} ·
+              recipient public {ctReceipt.recipientPublicTokensAfter} tokens.
+            </p>
+            <p className="fine">
+              Honest limit: Phantom, Solflare and Backpack can&apos;t show
+              confidential balances, and no DEX takes them. This only works
+              inside the VEIL app — leaving it means withdrawing to a public
+              balance, which reveals the amount. Amounts are hidden; sender,
+              recipient, mint and time are public.
+            </p>
+          </div>
+        ) : null}
       </section>
 
       <section className="card action-panel">

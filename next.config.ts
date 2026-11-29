@@ -11,7 +11,18 @@ const nextConfig: NextConfig = {
   // cannot resolve, but plain Node loads it fine (verified locally) — so
   // keep it (and @solana/kit) out of the webpack bundle and require it at
   // runtime, exactly like the tsx example scripts do.
-  serverExternalPackages: ["@heliuslabs/spr", "@solana/kit"],
+  // Stage B: @solana/zk-sdk and the token-2022 confidential helpers ship
+  // WASM the same way (the zk-sdk's wasm is Node-loaded at runtime), so
+  // they join the external list too.
+  serverExternalPackages: [
+    "@heliuslabs/spr",
+    "@solana/kit",
+    "@solana/kit-plugin-instruction-plan",
+    "@solana/kit-plugin-rpc",
+    "@solana-program/token-2022",
+    "@solana-program/zk-elgamal-proof",
+    "@solana/zk-sdk",
+  ],
   experimental: { serverActions: { allowedOrigins: ["*"] } },
   webpack(config, { isServer }) {
     if (!isServer) {

@@ -177,6 +177,12 @@ p.lede { font-size: 18px; color: var(--muted); max-width: 600px; margin: 0 0 8px
   font-size: 14px;
 }
 .link-row .fine { margin: 4px 0 0; }
+
+/* Confidential token (Stage B) — same card language as the personas. */
+.ct-panel { margin-top: 16px; }
+.ct-receipt { margin-top: 16px; border-top: 1px solid var(--line-soft); padding-top: 12px; }
+.ct-receipt .fine { margin: 6px 0 0; }
+.ct-receipt a { color: var(--parchment); }
 .btnrow { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
 .btn:focus-visible, a:focus-visible { outline: 2px solid var(--parchment); outline-offset: 3px; }
 
