@@ -2,6 +2,30 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import {
+  DEMO_TRANSFER_LAMPORTS,
+  SUGGESTED_DAILY_CAP_LAMPORTS,
+  SUGGESTED_PER_TX_CAP_LAMPORTS,
+  canSpend,
+  formatSol,
+  parseSolToLamports,
+  recordSpend,
+  todaySpent,
+  type PersonaProfile,
+  type PersonaStore,
+} from "@/lib/persona-policy";
+import {
+  discardPersonaKey,
+  exportPersonaBundle,
+  importPersonaBundle,
+  loadStore,
+  recordWithdrawal,
+  revokePersona,
+  saveStore,
+  setActivePersona,
+  suggestCodename,
+  updateProfile,
+} from "@/lib/persona-store";
 
 const PAYER = "4ReyXcbLd23LC9wW9576kxeU5hzJEJQk2aMiQp16dLhv";
 const PRIVATE_WALLET = "4N4vA7wKvCKzJPJuNbDmG3bHsQv6wrmdnDDT3QfzMyZx";
@@ -70,6 +94,22 @@ export default function AppPage() {
   const [privateNote, setPrivateNote] = useState<string | null>(null);
   const [runError, setRunError] = useState<string | null>(null);
 
+  // Personas (thin slice): profiles live on this device (localStorage).
+  const [store, setStore] = useState<PersonaStore | null>(null);
+  const [storeSaved, setStoreSaved] = useState(true);
+  const [personaBusy, setPersonaBusy] = useState<"create" | "revoke" | "withdraw" | "export" | "import" | null>(null);
+  const [personaError, setPersonaError] = useState<string | null>(null);
+  const [personaNotice, setPersonaNotice] = useState<string | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
+  const [codename, setCodename] = useState("");
+  const [perTxCap, setPerTxCap] = useState(String(SUGGESTED_PER_TX_CAP_LAMPORTS / 1_000_000_000));
+  const [dailyCap, setDailyCap] = useState(String(SUGGESTED_DAILY_CAP_LAMPORTS / 1_000_000_000));
+  const [storageChoice, setStorageChoice] = useState<"device" | "server">("device");
+  const [revokeArmed, setRevokeArmed] = useState(false);
+  const [exportPass, setExportPass] = useState("");
+  const [importPass, setImportPass] = useState("");
+  const [importFile, setImportFile] = useState<File | null>(null);
+
   const refresh = useCallback(async () => {
     try {
       const res = await fetch("/api/status");
@@ -82,6 +122,165 @@ export default function AppPage() {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    setStore(loadStore());
+  }, []);
+
+  const activePersona: PersonaProfile | null =
+    store?.profiles.find((p) => p.id === store.activeId) ??
+    store?.profiles[0] ??
+    null;
+  const apiPersona = store?.profiles.find((p) => p.type === "agent") ?? null;
+
+  function persist(next: PersonaStore) {
+    setStore(next);
+    setStoreSaved(saveStore(next));
+  }
+
+  async function createPersona() {
+    setPersonaError(null);
+    setPersonaNotice(null);
+    const perTx = parseSolToLamports(perTxCap);
+    const daily = parseSolToLamports(dailyCap);
+    if (perTx === null) {
+      setPersonaError("Per-payment cap: type a number above zero, like 0.005.");
+      return;
+    }
+    if (daily === null) {
+      setPersonaError("Daily cap: type a number above zero, like 0.01.");
+      return;
+    }
+    if (!store) return;
+    setPersonaBusy("create");
+    try {
+      // Key generation loads on demand — the shielded-keypair code is a
+      // multi-MB chunk the page doesn't pay for until someone creates a
+      // persona.
+      const { createAgentPersona } = await import("@/lib/persona-keys");
+      const profile = await createAgentPersona({
+        name: codename,
+        perTxCapLamports: perTx,
+        dailyCapLamports: daily,
+        storage: storageChoice,
+      });
+      persist({
+        ...store,
+        profiles: [...store.profiles, profile],
+        activeId: profile.id,
+      });
+      setPersonaNotice(
+        `${profile.name} is ready. It is now the active persona — the lunch payment below runs under its caps.`,
+      );
+      setShowCreate(false);
+      setCodename("");
+    } catch (e) {
+      setPersonaError(
+        (e as Error)?.message ?? "Couldn't create the persona — try again.",
+      );
+    } finally {
+      setPersonaBusy(null);
+    }
+  }
+
+  function doRevoke() {
+    if (!store || !apiPersona) return;
+    persist(revokePersona(store, apiPersona.id));
+    setRevokeArmed(false);
+    setPersonaNotice(
+      `${apiPersona.name} is revoked. Future payments from it are blocked. Withdraw the remaining balance below to finish the revoke.`,
+    );
+  }
+
+  async function withdrawRemaining() {
+    if (!store || !apiPersona) return;
+    setPersonaError(null);
+    setPersonaNotice(null);
+    setPersonaBusy("withdraw");
+    try {
+      const res = await fetch("/api/persona-withdraw", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ personaId: apiPersona.id }),
+      });
+      const data = (await res.json()) as {
+        ok: boolean;
+        error?: string;
+        signature?: string | null;
+        withdrawnLamports?: string;
+      };
+      if (!data.ok) {
+        setPersonaError(
+          data.error ??
+            "The withdrawal didn't go through — the key is kept, so you can try again.",
+        );
+        return;
+      }
+      const withdrawn = Number(data.withdrawnLamports ?? 0);
+      let next = recordWithdrawal(store, apiPersona.id, withdrawn, data.signature ?? null);
+      next = discardPersonaKey(next, apiPersona.id);
+      persist(next);
+      setPersonaNotice(
+        data.signature
+          ? `Withdrew ${formatSol(withdrawn)} to the public wallet. The persona key is discarded — the revoke is finished.`
+          : "The shielded balance was already empty — nothing to withdraw. The persona key is discarded.",
+      );
+      await checkBalance(true);
+      refresh();
+    } catch {
+      setPersonaError(
+        "Could not reach the server — the key is kept, so you can try again.",
+      );
+    } finally {
+      setPersonaBusy(null);
+    }
+  }
+
+  async function exportProfile() {
+    if (!apiPersona) return;
+    setPersonaError(null);
+    setPersonaNotice(null);
+    setPersonaBusy("export");
+    try {
+      const json = await exportPersonaBundle(apiPersona, exportPass);
+      const blob = new Blob([json], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `veil-persona-${apiPersona.name.toLowerCase()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setPersonaNotice(
+        "Export file downloaded. It holds the persona key — keep it private.",
+      );
+    } catch (e) {
+      setPersonaError((e as Error)?.message ?? "Export failed.");
+    } finally {
+      setPersonaBusy(null);
+    }
+  }
+
+  async function importProfile() {
+    if (!importFile || !store) return;
+    setPersonaError(null);
+    setPersonaNotice(null);
+    setPersonaBusy("import");
+    try {
+      const text = await importFile.text();
+      const profile = await importPersonaBundle(text, importPass);
+      persist({
+        ...store,
+        profiles: [...store.profiles, profile],
+        activeId: profile.id,
+      });
+      setPersonaNotice(`${profile.name} is back on this device.`);
+      setImportFile(null);
+    } catch (e) {
+      setPersonaError((e as Error)?.message ?? "Import failed.");
+    } finally {
+      setPersonaBusy(null);
+    }
+  }
 
   const checkBalance = useCallback(async (silent = false) => {
     if (!silent) setBusy("balance");
@@ -110,6 +309,17 @@ export default function AppPage() {
   }, []);
 
   async function payForLunch() {
+    // App-layer cap check (prototype — not on-chain enforcement). The demo
+    // transfer is a fixed 0.003 SOL; when the active persona's caps don't
+    // allow it, nothing runs and no transaction is attempted.
+    if (activePersona) {
+      const check = canSpend(activePersona, DEMO_TRANSFER_LAMPORTS, Date.now());
+      if (!check.ok) {
+        setRunError(check.reason);
+        setLog("");
+        return;
+      }
+    }
     setBusy("pay");
     setLog("");
     setRunError(null);
@@ -143,6 +353,15 @@ export default function AppPage() {
         }
         if (data.ok) {
           refresh();
+          // Record the spend on the active persona's ledger, so its daily
+          // cap counts it. The receipt signature is the transfer step's.
+          if (activePersona && store) {
+            persist(
+              updateProfile(store, activePersona.id, (p) =>
+                recordSpend(p, DEMO_TRANSFER_LAMPORTS, newSigs[1], Date.now()),
+              ),
+            );
+          }
           // Decrypt the change that stayed private, so "My private balance" updates.
           await checkBalance(true);
         }
@@ -170,7 +389,7 @@ export default function AppPage() {
         </div>
       </header>
 
-      <p className="eyebrow">Your DAILY wallet · Solana devnet</p>
+      <p className="eyebrow">Your {activePersona ? activePersona.name : "DAILY"} wallet · Solana devnet</p>
       <h1>Pay for lunch, privately.</h1>
       <p className="lede">
         Imagine paying for lunch: top up 0.01 SOL, pay 0.003 privately, get
@@ -214,6 +433,233 @@ export default function AppPage() {
             </p>
           </div>
         </div>
+      </section>
+
+      <section className="card persona-panel">
+        <p className="eyebrow">Personas · prototype</p>
+        <h2>Who is paying?</h2>
+        <p className="fine">
+          One root, separate contexts. DAILY is the built-in demo persona. Add
+          one API agent persona — a spy codename with spending caps — and
+          switch between them. Prototype: caps are checked on this page before
+          a payment runs. They are not enforced on-chain, and the demo wallet
+          is shared.
+        </p>
+        {personaError ? (
+          <p className="run-error" role="alert">{personaError}</p>
+        ) : null}
+        {personaNotice ? (
+          <p className="statusline">{personaNotice}</p>
+        ) : null}
+        {!storeSaved ? (
+          <p className="fine">This browser blocked local storage — personas won&apos;t survive a reload.</p>
+        ) : null}
+        {store === null ? (
+          <p className="fine">Loading personas…</p>
+        ) : (
+          <>
+            <div className="persona-list">
+              {store.profiles.map((p) => {
+                const isActive = p.id === store.activeId;
+                const spent = todaySpent(p, Date.now());
+                return (
+                  <div className={`persona-row${isActive ? " active" : ""}`} key={p.id}>
+                    <div className="persona-main">
+                      <p className="persona-name">
+                        {p.codename ?? p.name}{" "}
+                        <span className={p.status === "revoked" ? "pill wait" : "pill ok"}>
+                          {p.status === "revoked" ? "○ Revoked" : "● Active"}
+                        </span>{" "}
+                        <span className="pill">{p.type === "agent" ? "Agent" : "Human"} · {p.context}</span>
+                      </p>
+                      <p className="fine">
+                        {p.type === "agent"
+                          ? `Per payment up to ${p.perTxCapLamports !== null ? formatSol(p.perTxCapLamports) : "—"} · ${formatSol(spent)} spent today of ${p.dailyCapLamports !== null ? formatSol(p.dailyCapLamports) : "—"}.`
+                          : "No caps — the built-in demo persona."}
+                      </p>
+                      <p className="fine mono">
+                        Shielded: {p.shieldedSolanaAddress.slice(0, 8)}…{p.shieldedSolanaAddress.slice(-6)}
+                      </p>
+                      <p className="fine">
+                        {p.keyHeldBy === "device"
+                          ? "Key on this device."
+                          : p.keyHeldBy === "server-demo"
+                            ? "Key held by the demo server (temporary demo structure)."
+                            : "Key discarded."}{" "}
+                        Auditor: you. Storage: {p.storage === "device" ? "this device" : "server"}.
+                      </p>
+                      {p.withdrawnLamports !== null ? (
+                        <p className="fine">
+                          Withdrew {formatSol(p.withdrawnLamports)} at revoke
+                          {p.withdrawSig ? (
+                            <>
+                              {" · "}
+                              <a href={`${EXPLORER}/tx/${p.withdrawSig}?cluster=devnet`} target="_blank" rel="noreferrer">
+                                Receipt ↗
+                              </a>
+                            </>
+                          ) : null}
+                          .
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="persona-actions">
+                      {isActive ? (
+                        <span className="pill ok">Paying as this persona</span>
+                      ) : p.status === "active" ? (
+                        <button
+                          className="btn ghost small"
+                          onClick={() => persist(setActivePersona(store, p.id))}
+                          disabled={personaBusy !== null}
+                        >
+                          Use this one
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {!apiPersona ? (
+              <>
+                {!showCreate ? (
+                  <div className="btnrow">
+                    <button className="btn ghost" onClick={() => setShowCreate(true)} disabled={personaBusy !== null}>
+                      Add an agent persona
+                    </button>
+                  </div>
+                ) : (
+                  <div className="persona-form">
+                    <label className="field">
+                      Codename
+                      <span className="field-row">
+                        <input
+                          value={codename}
+                          onChange={(e) => setCodename(e.target.value.toUpperCase().replace(/[^A-Z0-9 ]/g, ""))}
+                          placeholder="NIGHTINGALE"
+                          maxLength={24}
+                        />
+                        <button
+                          type="button"
+                          className="btn ghost small"
+                          onClick={() => setCodename(suggestCodename(store.profiles.map((p) => p.codename ?? p.name)))}
+                        >
+                          Suggest one
+                        </button>
+                      </span>
+                      <span className="fine">The agent&apos;s cover name. Nothing here shows who you are.</span>
+                    </label>
+                    <div className="field-grid">
+                      <label className="field">
+                        Per-payment cap (SOL)
+                        <input value={perTxCap} onChange={(e) => setPerTxCap(e.target.value)} inputMode="decimal" placeholder="0.005" />
+                      </label>
+                      <label className="field">
+                        Daily cap (SOL)
+                        <input value={dailyCap} onChange={(e) => setDailyCap(e.target.value)} inputMode="decimal" placeholder="0.01" />
+                      </label>
+                    </div>
+                    <fieldset className="field">
+                      <legend>Where this profile lives</legend>
+                      <label className="radio">
+                        <input type="radio" name="persona-storage" checked={storageChoice === "device"} onChange={() => setStorageChoice("device")} /> On this device
+                      </label>
+                      <label className="radio">
+                        <input type="radio" name="persona-storage" checked={false} disabled /> On a server{" "}
+                        <span className="fine">— not built yet. This prototype has no server store; migration runs as an encrypted file for now.</span>
+                      </label>
+                    </fieldset>
+                    <p className="fine">
+                      Prototype — app-layer enforced. The cap is checked on this page before a payment runs. It is not enforced on-chain.
+                    </p>
+                    <div className="btnrow">
+                      <button className="btn" onClick={createPersona} disabled={personaBusy !== null}>
+                        {personaBusy === "create" ? "Creating…" : "Create agent persona"}
+                      </button>
+                      <button className="btn ghost" onClick={() => setShowCreate(false)} disabled={personaBusy !== null}>
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : null}
+
+            {apiPersona && apiPersona.status === "active" ? (
+              <div className="persona-danger">
+                {!revokeArmed ? (
+                  <button className="btn ghost" onClick={() => setRevokeArmed(true)} disabled={personaBusy !== null}>
+                    Revoke {apiPersona.name}
+                  </button>
+                ) : (
+                  <p className="run-error" role="alert">
+                    Revoking blocks all future payments from {apiPersona.name}. Past payments stay as they are.
+                    <span className="btnrow" style={{ marginTop: 10 }}>
+                      <button className="btn" onClick={doRevoke} disabled={personaBusy !== null}>
+                        Yes, revoke it
+                      </button>
+                      <button className="btn ghost" onClick={() => setRevokeArmed(false)} disabled={personaBusy !== null}>
+                        Keep it
+                      </button>
+                    </span>
+                  </p>
+                )}
+              </div>
+            ) : null}
+
+            {apiPersona && apiPersona.status === "revoked" && apiPersona.withdrawnLamports === null ? (
+              <div className="persona-danger">
+                <p className="fine">
+                  Revoked. To finish the revoke, withdraw the remaining private balance to the public wallet.
+                </p>
+                <div className="btnrow">
+                  <button className="btn" onClick={withdrawRemaining} disabled={personaBusy !== null}>
+                    {personaBusy === "withdraw" ? "Withdrawing…" : "Withdraw remaining balance"}
+                  </button>
+                </div>
+                <p className="fine">
+                  This moves real devnet funds from the shielded demo wallet to the public payer wallet. The receipt shows on the explorer.
+                </p>
+              </div>
+            ) : null}
+
+            {apiPersona && apiPersona.status === "revoked" && apiPersona.withdrawnLamports !== null ? (
+              <p className="fine">Revoke finished — balance withdrawn, key discarded.</p>
+            ) : null}
+
+            {apiPersona && apiPersona.keyHeldBy === "device" ? (
+              <details className="persona-migrate">
+                <summary>Move this profile to another device</summary>
+                <p className="fine">
+                  The export file holds the persona key. Keep it private — anyone with the file and your passphrase can use the persona.
+                </p>
+                <label className="field">
+                  Passphrase (8+ characters)
+                  <input type="password" value={exportPass} onChange={(e) => setExportPass(e.target.value)} autoComplete="off" />
+                </label>
+                <div className="btnrow">
+                  <button className="btn ghost small" onClick={exportProfile} disabled={personaBusy !== null || exportPass.length < 8}>
+                    {personaBusy === "export" ? "Exporting…" : "Download export file"}
+                  </button>
+                </div>
+                <label className="field" style={{ marginTop: 16 }}>
+                  Import a profile file
+                  <input type="file" accept="application/json,.json" onChange={(e) => setImportFile(e.target.files?.[0] ?? null)} />
+                </label>
+                <label className="field">
+                  Passphrase for the import file
+                  <input type="password" value={importPass} onChange={(e) => setImportPass(e.target.value)} autoComplete="off" />
+                </label>
+                <div className="btnrow">
+                  <button className="btn ghost small" onClick={importProfile} disabled={personaBusy !== null || !importFile || importPass.length < 8}>
+                    {personaBusy === "import" ? "Importing…" : "Import profile"}
+                  </button>
+                </div>
+              </details>
+            ) : null}
+          </>
+        )}
       </section>
 
       <section className="card action-panel">
@@ -349,8 +795,9 @@ export default function AppPage() {
               </a>
             </p>
             <p>
-              Persona: <strong>DAILY</strong> — everyday payments. API and DeFi live in
-              the Midnight baseline, not in this Solana demo.
+              Persona: <strong>{activePersona ? `${activePersona.name} (${activePersona.context})` : "DAILY"}</strong> — switch
+              personas in the Personas panel above. The API agent persona is a
+              prototype profile on this device, with app-layer caps.
             </p>
           </div>
           {log ? (

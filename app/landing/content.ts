@@ -63,6 +63,6 @@ export const txs: { label: string; amount: string; sig: string; href: string }[]
 
 export const contexts = [
   { key: 'daily', label: 'Daily', icon: 'briefcase' as const, built: true, text: 'Everyday payments, confidential. Top up, pay privately, get change back — live in this demo on devnet.' },
-  { key: 'api', label: 'API', icon: 'code' as const, built: false, text: 'Lives in the Midnight baseline. No Solana adapter in this demo.' },
+  { key: 'api', label: 'API', icon: 'code' as const, built: false, text: 'Agent persona prototype: create one on the /app page — a spy codename with spending caps, enforced at the app layer. Demo only, devnet SOL.' },
   { key: 'defi', label: 'DeFi', icon: 'cube' as const, built: false, text: 'Lives in the Midnight baseline. No Solana adapter in this demo.' },
 ] as const;
