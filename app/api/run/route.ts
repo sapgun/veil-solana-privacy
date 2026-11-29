@@ -1,34 +1,33 @@
 import { NextResponse } from "next/server";
 import {
-  LOCAL_RUN_UNAVAILABLE_MESSAGE,
+  DIRECT_UNAVAILABLE_MESSAGE,
+  directRunAvailable,
   getPayerBalanceSol,
-  localRunAvailable,
   runExampleScript,
 } from "@/lib/rings";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 300;
+export const maxDuration = 60;
 
 /**
  * POST /api/run — runs the full Rings demo loop on devnet:
  * deposit 0.01 SOL -> confidential transfer 0.003 -> withdraw 0.003.
- * Executes the exact Helius example script (deposit_transfer_withdraw.ts).
+ * Executes the loop by calling @heliuslabs/spr directly (no subprocess),
+ * so it works locally and on Vercel serverless alike.
  * If the payer is not funded yet, returns demo mode and runs nothing.
- * On hosts without the local spike dir / pnpm (e.g. Vercel serverless),
- * fails fast with an honest message instead of hanging on a spawn.
  */
 export async function POST() {
-  const preflight = localRunAvailable();
+  const preflight = directRunAvailable();
   if (!preflight.ok) {
     return NextResponse.json({
       ok: false,
       mode: "live",
       balanceSol: await getPayerBalanceSol(),
-      error: LOCAL_RUN_UNAVAILABLE_MESSAGE,
+      error: DIRECT_UNAVAILABLE_MESSAGE,
       steps: [
-        { name: "deposit", amountSol: 0.01, status: "not run — needs local setup", note: "public: sender + amount visible" },
-        { name: "confidential transfer", amountSol: 0.003, status: "not run — needs local setup", note: "public: sender + recipient only — amount hidden" },
-        { name: "withdraw", amountSol: 0.003, status: "not run — needs local setup", note: "back to a public address" },
+        { name: "deposit", amountSol: 0.01, status: "not run — server not configured", note: "public: sender + amount visible" },
+        { name: "confidential transfer", amountSol: 0.003, status: "not run — server not configured", note: "public: sender + recipient only — amount hidden" },
+        { name: "withdraw", amountSol: 0.003, status: "not run — server not configured", note: "back to a public address" },
       ],
     });
   }
