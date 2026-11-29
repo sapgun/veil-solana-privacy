@@ -198,17 +198,17 @@ export async function verifyVeilPayment(input: {
 }): Promise<VeilPaymentVerification> {
   const { presented, resourceUrl, expectedAmountLamports } = input;
 
-  // Check 3 (part 1): no replay.
+  // Check 3 (part 1): no replay of the TRANSACTION. The nonce is NOT
+  // checked here: /api/x402/pay already consumed it (one transfer per
+  // authorization), so a nonce in usedNonces is exactly what a
+  // legitimate redemption looks like. Rejecting it made every paid
+  // redemption fail (found 2026-11-29: the demo payment landed but the
+  // retry GET was refused as "already used"). Replay protection at this
+  // step is the tx-signature set below — one transfer redeems once.
   if (usedSignatures.has(presented.signature)) {
     throw new VeilError(
       "SETTLEMENT_FAILED",
       "This payment was already used for a resource.",
-    );
-  }
-  if (usedNonces.has(presented.nonce)) {
-    throw new VeilError(
-      "SETTLEMENT_FAILED",
-      "This payment authorization was already used.",
     );
   }
 
@@ -240,7 +240,9 @@ export async function verifyVeilPayment(input: {
       .getTransaction(presented.signature as Signature, {
         commitment: "confirmed",
         encoding: "json",
-        maxSupportedTransactionVersion: 0,
+        // Rings transfers are version 1 transactions; maxV 0 throws
+        // "Transaction version (1) is not supported" (found 2026-11-29).
+        maxSupportedTransactionVersion: 1,
       })
       .send();
     if (!tx) {
