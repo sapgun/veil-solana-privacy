@@ -304,3 +304,31 @@
   .vl-preview-bottom { flex-direction: column; align-items: flex-start; gap: 12px; }
   .vl-preview-bottom p { max-width: none; font-size: 12px; }
 }
+
+/* ---- Hero stills + Ken Burns drift (feat/hero-stills) ----
+   Two AI stills, local files only. The counter still drifts faintly behind
+   the whole hero; the envelope still sits as a framed plate in the artwork
+   collage (same frame treatment as .vl-portrait-frame). Copy contrast is
+   protected by the veil gradient, not by the image opacity alone. */
+.vl-hero-backdrop { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.vl-hero-backdrop img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; opacity: .16; }
+.vl-hero-backdrop-veil { position: absolute; inset: 0; background: linear-gradient(90deg, #111111 0%, #111111d9 42%, #11111159 75%, #11111140 100%), linear-gradient(0deg, #111111 0%, transparent 30%); }
+.vl-hero-still { position: absolute; left: 0; top: 10px; z-index: 2; width: 252px; margin: 0; padding: 9px 9px 0; background: #1f1f1f; border: 1px solid #515151; transform: rotate(-4deg); box-shadow: 6px 14px 24px #0009; }
+.vl-hero-still-frame { display: block; overflow: hidden; }
+.vl-hero-still-frame img { display: block; width: 100%; height: auto; outline: 1px solid oklch(1 0 0 / 0.1); outline-offset: -1px; }
+.vl-hero-still figcaption { font: 7px/1.4 var(--vl-mono); letter-spacing: .1em; color: #b2ada5; padding: 9px 0 10px; }
+/* Slow drift, alternate so the turnaround eases instead of snapping.
+   Continuous-loop drift takes ease-in-out here (not linear): linear would
+   reverse direction at full speed and visibly jerk at each end. */
+@keyframes vl-kenburns-wide { from { transform: scale(1) translate(0, 0); } to { transform: scale(1.07) translate(-1.2%, -1%); } }
+@keyframes vl-kenburns-plate { from { transform: scale(1.03) translate(0, 0); } to { transform: scale(1.12) translate(-2.5%, 1.5%); } }
+@media (prefers-reduced-motion: no-preference) {
+  .vl-hero-backdrop img { animation: vl-kenburns-wide 36s ease-in-out infinite alternate; }
+  .vl-hero-still-img { animation: vl-kenburns-plate 28s ease-in-out infinite alternate; }
+}
+@media (forced-colors: active) { .vl-hero-backdrop, .vl-hero-still { display: none; } }
+@media (max-width: 700px) {
+  .vl-hero-backdrop-veil { background: linear-gradient(90deg, #111111 0%, #111111e6 55%, #111111b3 100%), linear-gradient(0deg, #111111 0%, transparent 30%); }
+  .vl-hero-still { width: 170px; top: 2px; padding: 7px 7px 0; }
+  .vl-hero-still figcaption { padding: 7px 0 8px; }
+}
