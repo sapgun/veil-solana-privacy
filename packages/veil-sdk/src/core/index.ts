@@ -5,9 +5,9 @@
 // namespace instead, and new code is written against this surface.
 // The physical move (files relocating into lib/veil-sdk/) is a later,
 // mechanical step once an external consumer exists.
-export * from "./errors";
-export * from "./signer";
-export * from "./x402-payload";
+export * from "./errors.js";
+export * from "./signer.js";
+export * from "./x402-payload.js";
 
 export {
   canSpend,
@@ -15,6 +15,7 @@ export {
   todaySpent,
   formatSol,
   parseSolToLamports,
+  lamportsToSol,
   SUGGESTED_PER_TX_CAP_LAMPORTS,
   SUGGESTED_DAILY_CAP_LAMPORTS,
   DEMO_TRANSFER_LAMPORTS,
@@ -27,7 +28,7 @@ export {
   type StorageLocation,
   type SpendCheck,
   type SpendRecord,
-} from "../../persona-policy";
+} from "./persona-policy.js";
 
 export {
   createVeilRingPolicy,
@@ -38,7 +39,7 @@ export {
   type RingKind,
   type PolicyScope,
   type CreateVeilRingPolicyInput,
-} from "../../veil-ring-policy";
+} from "./veil-ring-policy.js";
 
 export {
   createLinkRecord,
@@ -50,6 +51,9 @@ export {
   canonicalMessage,
   linkExpiryText,
   isLinkRecord,
+  base58Encode,
+  base58Decode,
+  LINK_RECORD_VERSION,
   DAILY_VERIFICATION_ADDRESS,
   CUSTODIAL_NOTE,
   SELF_AUDIT_TTL_MS,
@@ -60,4 +64,4 @@ export {
   type LinkStatus,
   type DisclosureEntry,
   type CreateLinkInput,
-} from "../../link-attestation";
+} from "./link-attestation.js";

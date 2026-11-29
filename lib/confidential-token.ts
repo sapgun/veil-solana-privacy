@@ -72,7 +72,7 @@ import {
 } from "@solana/kit";
 import { solanaRpc } from "@solana/kit-plugin-rpc";
 import { planAndSendTransactions } from "@solana/kit-plugin-instruction-plan";
-import { base58Decode, base58Encode } from "./link-attestation";
+import { base58Decode, base58Encode } from "@veil/sdk";
 
 export const CT_MINT =
   "A5BSiutugmQUQqwRZfd86uxA6iaEuNLxFkirfp5gHuPT" as Address;

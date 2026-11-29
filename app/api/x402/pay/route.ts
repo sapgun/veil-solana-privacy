@@ -1,18 +1,18 @@
 import { NextResponse } from "next/server";
 import { directRunAvailable } from "@/lib/rings";
-import { toVeilError, VeilError } from "@/lib/veil-sdk/core/errors";
+import { toVeilError, VeilError } from "@veil/sdk";
 import {
   canonicalPaymentPayload,
   verifyPaymentPayload,
-} from "@/lib/veil-sdk/core/x402-payload";
+} from "@veil/sdk";
 import {
   DEMO_RESOURCE_PRICE_LAMPORTS,
   markNonceSeen,
-} from "@/lib/veil-sdk/server/x402-server";
+} from "@veil/sdk/server";
 import {
   sellerShieldedAddress,
   transferShielded,
-} from "@/lib/veil-sdk/server/payments";
+} from "@veil/sdk/server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;

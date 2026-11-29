@@ -13,7 +13,7 @@ import {
   SigningKey,
   initializePoseidon,
 } from "@heliuslabs/spr/keypair";
-import type { PersonaProfile, StorageLocation } from "./persona-policy";
+import type { PersonaProfile, StorageLocation } from "./persona-policy.js";
 
 function b64encode(bytes: Uint8Array): string {
   let s = "";

@@ -10,8 +10,8 @@ import {
   type PersonaProfile,
   type PersonaStore,
   type StorageLocation,
-} from "./persona-policy";
-import { isLinkRecord, type LinkRecord } from "./link-attestation";
+} from "../core/persona-policy.js";
+import { isLinkRecord, type LinkRecord } from "../core/link-attestation.js";
 
 export const STORE_KEY = "veil.personas.v1";
 export const DAILY_ID = "daily";

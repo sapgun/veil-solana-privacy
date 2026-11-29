@@ -8,16 +8,16 @@
 // namespaces: payments.pay, audit.decryptTransferAmount. One unified
 // createVeilClient across both runtimes is a follow-up, once the signer
 // abstraction lets a single client work everywhere.
-import { canSpend, recordSpend, todaySpent } from "../../persona-policy";
+import { canSpend, recordSpend, todaySpent } from "../core/persona-policy.js";
 import {
   createLinkRecord,
   revokeLink,
   verifyLinkRecord,
-} from "../../link-attestation";
-import { createVeilRingPolicy } from "../../veil-ring-policy";
-import { createAgentPersona } from "./personas";
-import * as store from "./personas";
-import { fetchWithVeilPayment } from "./x402";
+} from "../core/link-attestation.js";
+import { createVeilRingPolicy } from "../core/veil-ring-policy.js";
+import { createAgentPersona } from "./personas.js";
+import * as store from "./personas.js";
+import { fetchWithVeilPayment } from "./x402.js";
 
 export interface VeilBrowserClientConfig {
   /** Network the client talks to. Thin slice: devnet only. */
@@ -60,6 +60,27 @@ export function createVeilClient(config: VeilBrowserClientConfig = {}) {
 }
 
 export type VeilBrowserClient = ReturnType<typeof createVeilClient>;
-export { fetchWithVeilPayment } from "./x402";
-export { deviceKeySignerFromSeed, deviceKeySignerFromProfile } from "./signers";
-export { createAgentPersona } from "./personas";
+export { fetchWithVeilPayment } from "./x402.js";
+export { deviceKeySignerFromSeed, deviceKeySignerFromProfile } from "./signers.js";
+export { createAgentPersona } from "./personas.js";
+export type { CreateAgentInput } from "./personas.js";
+export {
+  loadStore,
+  saveStore,
+  setActivePersona,
+  updateProfile,
+  revokePersona,
+  discardPersonaKey,
+  recordWithdrawal,
+  addLinkRecord,
+  updateLinkRecord,
+  linkRecordsOf,
+  emptyStore,
+  suggestCodename,
+  exportPersonaBundle,
+  importPersonaBundle,
+  STORE_KEY,
+  DAILY_ID,
+  DEMO_PRIVATE_WALLET,
+  CODENAMES,
+} from "./personas.js";

@@ -20,19 +20,19 @@
 //   and fund its own transfer once WalletAdapterSigner lands.
 // - The USDC option in the 402 is for standard x402 clients; this
 //   adapter only ever picks the VEIL option.
-import { VeilError } from "../core/errors";
+import { VeilError } from "../core/errors.js";
 import {
   canonicalPaymentPayload,
   randomNonce,
   signPaymentPayload,
-} from "../core/x402-payload";
+} from "../core/x402-payload.js";
 import {
   canSpend,
   recordSpend,
   type PersonaProfile,
-} from "../../persona-policy";
-import { CAP_ENFORCEMENT_LABEL } from "../../veil-ring-policy";
-import type { LinkRecord } from "../../link-attestation";
+} from "../core/persona-policy.js";
+import { CAP_ENFORCEMENT_LABEL } from "../core/veil-ring-policy.js";
+import type { LinkRecord } from "../core/link-attestation.js";
 
 export const X402_VERSION = 2;
 export const DEVNET_CAIP2 = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";

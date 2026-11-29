@@ -12,9 +12,9 @@ import {
   initializePoseidon,
   type TransactionSigner,
 } from "@heliuslabs/spr";
-import { loadPayerKey } from "../../persona-withdraw";
-import { base58Encode } from "../../link-attestation";
-import type { VeilSigner } from "../core/signer";
+import { loadPayerKey } from "./persona-withdraw.js";
+import { base58Encode } from "../core/link-attestation.js";
+import type { VeilSigner } from "../core/signer.js";
 
 // Same memoized Poseidon guard as payments.ts / persona-withdraw.ts.
 // ShieldedKeypair.fromKeypair needs the hasher loaded; without this a

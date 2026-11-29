@@ -3,15 +3,15 @@
 // because the shielded-keypair code pulls a multi-MB WASM chunk the page
 // should not pay for up front. The store itself is small and loads with
 // the page. Both are re-exported here so new code imports from the SDK
-// namespace; the files themselves stay where they are (thin slice: no
-// physical move, no import changes in /app).
-import type { CreateAgentInput } from "../../persona-keys";
-import type { PersonaProfile } from "../../persona-policy";
+// namespace; the implementation lives in ../core/persona-keys.ts and
+// the store in ./persona-store.ts.
+import type { CreateAgentInput } from "../core/persona-keys.js";
+import type { PersonaProfile } from "../core/persona-policy.js";
 
 export async function createAgentPersona(
   input: CreateAgentInput,
 ): Promise<PersonaProfile> {
-  const m = await import("../../persona-keys");
+  const m = await import("../core/persona-keys.js");
   return m.createAgentPersona(input);
 }
 
@@ -34,5 +34,5 @@ export {
   DAILY_ID,
   DEMO_PRIVATE_WALLET,
   CODENAMES,
-} from "../../persona-store";
+} from "./persona-store.js";
 export type { CreateAgentInput };

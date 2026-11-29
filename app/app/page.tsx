@@ -19,8 +19,8 @@ import {
   todaySpent,
   type PersonaProfile,
   type PersonaStore,
-} from "@/lib/persona-policy";
-import { CAP_ENFORCEMENT_LABEL } from "@/lib/veil-ring-policy";
+} from "@veil/sdk";
+import { CAP_ENFORCEMENT_LABEL } from "@veil/sdk";
 import {
   discardPersonaKey,
   exportPersonaBundle,
@@ -35,7 +35,7 @@ import {
   suggestCodename,
   updateLinkRecord,
   updateProfile,
-} from "@/lib/persona-store";
+} from "@veil/sdk/browser";
 import {
   createLinkRecord,
   DAILY_VERIFICATION_ADDRESS,
@@ -47,7 +47,7 @@ import {
   type LinkCheck,
   type LinkRecord,
   type LinkScope,
-} from "@/lib/link-attestation";
+} from "@veil/sdk";
 
 const PAYER = "4ReyXcbLd23LC9wW9576kxeU5hzJEJQk2aMiQp16dLhv";
 const PRIVATE_WALLET = "4N4vA7wKvCKzJPJuNbDmG3bHsQv6wrmdnDDT3QfzMyZx";
@@ -347,7 +347,7 @@ export default function AppPage() {
       // Key generation loads on demand — the shielded-keypair code is a
       // multi-MB chunk the page doesn't pay for until someone creates a
       // persona.
-      const { createAgentPersona } = await import("@/lib/persona-keys");
+      const { createAgentPersona } = await import("@veil/sdk/browser");
       const profile = await createAgentPersona({
         name: codename,
         perTxCapLamports: perTx,

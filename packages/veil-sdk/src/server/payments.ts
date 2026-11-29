@@ -55,10 +55,10 @@ import {
   type Signature,
   type TransactionSigner,
 } from "@solana/kit";
-import { VeilError } from "../core/errors";
-import { serverPayerSigner } from "./signers";
-import { loadPayerKey } from "../../persona-withdraw";
-import { base58Encode } from "../../link-attestation";
+import { VeilError } from "../core/errors.js";
+import { serverPayerSigner } from "./signers.js";
+import { loadPayerKey } from "./persona-withdraw.js";
+import { base58Encode } from "../core/link-attestation.js";
 
 type Client = Awaited<ReturnType<typeof createSprClient>>;
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { createVeilClient } from "@/lib/veil-sdk/browser";
+import { createVeilClient } from "@veil/sdk/browser";
 import {
   formatSol,
   parseSolToLamports,
@@ -10,8 +10,8 @@ import {
   type LinkRecord,
   type PersonaProfile,
   type PersonaStore,
-} from "@/lib/veil-sdk/core";
-import { CAP_ENFORCEMENT_LABEL } from "@/lib/veil-ring-policy";
+} from "@veil/sdk";
+import { CAP_ENFORCEMENT_LABEL } from "@veil/sdk";
 import {
   linkRecordsOf,
   loadStore,
@@ -19,7 +19,7 @@ import {
   setActivePersona,
   suggestCodename,
   updateProfile,
-} from "@/lib/veil-sdk/browser/personas";
+} from "@veil/sdk/browser";
 
 const EXPLORER = "https://explorer.solana.com";
 const RESOURCE_PATH = "/api/x402/resource";

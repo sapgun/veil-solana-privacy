@@ -1,7 +1,8 @@
+import { NextResponse } from "next/server";
 import {
   PREMIUM_RESOURCE_PRICE_LAMPORTS,
   x402ResourceGet,
-} from "@/lib/veil-sdk/server/x402-server";
+} from "@veil/sdk/server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -21,5 +22,8 @@ const RESOURCE = {
 };
 
 export async function GET(req: Request) {
-  return x402ResourceGet(req, PREMIUM_RESOURCE_PRICE_LAMPORTS, RESOURCE);
+  // x402ResourceGet is framework-agnostic (returns { status, body,
+  // headers }); this route wraps it into a NextResponse.
+  const res = await x402ResourceGet(req, PREMIUM_RESOURCE_PRICE_LAMPORTS, RESOURCE);
+  return NextResponse.json(res.body, { status: res.status, headers: res.headers });
 }

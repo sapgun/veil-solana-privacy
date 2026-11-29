@@ -9,8 +9,8 @@ import {
   signRecordHash,
   verifySide,
   type LinkRecord,
-} from "@/lib/link-attestation";
-import { loadPayerKey } from "@/lib/persona-withdraw";
+} from "@veil/sdk";
+import { loadPayerKey } from "@veil/sdk/server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;

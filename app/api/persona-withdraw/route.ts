@@ -3,7 +3,7 @@ import {
   DIRECT_UNAVAILABLE_MESSAGE,
   directRunAvailable,
 } from "@/lib/rings";
-import { drainShieldedBalance } from "@/lib/persona-withdraw";
+import { drainShieldedBalance } from "@veil/sdk/server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;

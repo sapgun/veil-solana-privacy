@@ -1,4 +1,4 @@
-import type { DisclosureEntry } from "./link-attestation";
+import type { DisclosureEntry } from "./link-attestation.js";
 
 export type PersonaStatus = "active" | "revoked";
 export type PersonaType = "human" | "agent";
@@ -55,7 +55,7 @@ export interface PersonaProfile {
   withdrawSig: string | null;
 }
 
-export type { DisclosureEntry } from "./link-attestation";
+export type { DisclosureEntry } from "./link-attestation.js";
 
 export interface PersonaStore {
   version: 1;

@@ -1,5 +1,5 @@
 import type { IconName } from './icon-paths';
-import { CAP_ENFORCEMENT_LABEL } from '../../lib/veil-ring-policy';
+import { CAP_ENFORCEMENT_LABEL } from '@veil/sdk';
 
 export const repository = 'https://github.com/sapgun/veil-solana-privacy';
 export const originalVeil = 'https://github.com/sapgun/VEIL';

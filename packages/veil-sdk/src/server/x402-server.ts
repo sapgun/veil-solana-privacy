@@ -29,20 +29,26 @@
 // still caught by the freshness check (check 3), which reads the chain.
 // The USDC option in the 402 is for standard x402 clients; this server
 // verifies VEIL payments only in the thin slice, and says so.
-import { NextResponse } from "next/server";
+//
+// Framework note: this module returns plain { status, body, headers }
+// objects, never a NextResponse (the Next.js routes wrap the result).
+// The USDC option's payTo is the demo payer's public address, derived
+// from the server key — not a constant copied from the app's lib/rings.ts
+// (that module stays in the app: the fixed demo loop and its amounts
+// live there).
 import type { Signature } from "@solana/kit";
-import { VeilError, toVeilError } from "../core/errors";
+import { VeilError, toVeilError } from "../core/errors.js";
 import {
   canonicalPaymentPayload,
   verifyPaymentPayload,
-} from "../core/x402-payload";
-import { verifyLinkRecord, type LinkRecord } from "../../link-attestation";
+} from "../core/x402-payload.js";
+import { verifyLinkRecord, type LinkRecord } from "../core/link-attestation.js";
 import {
   decryptTransferAmount,
   getSprClient,
   sellerShieldedAddress,
-} from "./payments";
-import { PAYER_ADDRESS } from "../../rings";
+} from "./payments.js";
+import { serverPayerSigner } from "./signers.js";
 
 /** The demo resource price: 0.001 SOL. */
 export const DEMO_RESOURCE_PRICE_LAMPORTS = 1_000_000n;
@@ -88,6 +94,10 @@ export async function buildPaymentRequired(
   priceLamports: bigint,
 ): Promise<PaymentRequiredBody> {
   const seller = await sellerShieldedAddress();
+  // The USDC option's payTo is the demo payer's public address, derived
+  // from the server key (same value lib/rings.ts hardcodes, but this
+  // module must not import the app).
+  const payer = await serverPayerSigner();
   return {
     x402Version: 2,
     accepted: [
@@ -107,7 +117,7 @@ export async function buildPaymentRequired(
         network: DEVNET_CAIP2,
         amount: "1000",
         asset: USDC_DEVNET_MINT,
-        payTo: PAYER_ADDRESS,
+        payTo: payer.address,
         settlement: "standard",
         description:
           "Pay 0.001 USDC via a standard x402 facilitator. Illustrative in this demo — the demo server only verifies VEIL payments, so a USDC payment is not accepted here.",
@@ -327,6 +337,14 @@ export async function verifyVeilPayment(input: {
   };
 }
 
+/** Framework-agnostic HTTP response: the caller (a Next.js route, an
+ * Express handler, anything) turns it into its own response object. */
+export interface X402HttpResponse {
+  status: number;
+  body: unknown;
+  headers: Record<string, string>;
+}
+
 /**
  * Shared GET handler for a paid x402 resource. No PAYMENT-SIGNATURE ->
  * 402 + PaymentRequired. A presented payment is verified (four checks)
@@ -336,26 +354,25 @@ export async function x402ResourceGet(
   req: Request,
   priceLamports: bigint,
   resource: unknown,
-): Promise<NextResponse> {
+): Promise<X402HttpResponse> {
   const url = new URL(req.url);
   const resourceUrl = `${url.pathname}`;
   const signatureHeader = req.headers.get("payment-signature");
   if (!signatureHeader) {
     try {
       const body = await buildPaymentRequired(priceLamports);
-      return NextResponse.json(
-        { paymentRequired: body },
-        {
-          status: 402,
-          headers: { "payment-required": paymentRequiredHeader(body) },
-        },
-      );
+      return {
+        status: 402,
+        body: { paymentRequired: body },
+        headers: { "payment-required": paymentRequiredHeader(body) },
+      };
     } catch (err) {
       const e = toVeilError(err);
-      return NextResponse.json(
-        { ok: false, error: e.message, code: e.code },
-        { status: 500 },
-      );
+      return {
+        status: 500,
+        body: { ok: false, error: e.message, code: e.code },
+        headers: {},
+      };
     }
   }
   try {
@@ -372,23 +389,22 @@ export async function x402ResourceGet(
       decryptedAmountLamports: verified.decryptedAmountLamports.toString(),
       linkVerified: verified.linkVerified,
     };
-    return NextResponse.json(
-      { resource, receipt },
-      {
-        status: 200,
-        headers: {
-          "payment-response": Buffer.from(
-            JSON.stringify({ x402Version: 2, receipt }),
-            "utf8",
-          ).toString("base64"),
-        },
+    return {
+      status: 200,
+      body: { resource, receipt },
+      headers: {
+        "payment-response": Buffer.from(
+          JSON.stringify({ x402Version: 2, receipt }),
+          "utf8",
+        ).toString("base64"),
       },
-    );
+    };
   } catch (err) {
     const e = toVeilError(err);
-    return NextResponse.json(
-      { ok: false, error: e.message, code: e.code },
-      { status: 402 },
-    );
+    return {
+      status: 402,
+      body: { ok: false, error: e.message, code: e.code },
+      headers: {},
+    };
   }
 }

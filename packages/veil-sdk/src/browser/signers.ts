@@ -6,9 +6,9 @@
 // funds live under the server payer (custodial demo); the device key
 // proves WHO authorized the payment, the server moves the funds.
 import { getPublicKey, sign } from "@noble/ed25519";
-import { base58Encode } from "../../link-attestation";
-import type { VeilSigner } from "../core/signer";
-import type { PersonaProfile } from "../../persona-policy";
+import { base58Encode } from "../core/link-attestation.js";
+import type { VeilSigner } from "../core/signer.js";
+import type { PersonaProfile } from "../core/persona-policy.js";
 
 function b64decode(input: string): Uint8Array {
   const s = atob(input);

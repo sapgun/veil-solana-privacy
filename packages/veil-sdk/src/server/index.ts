@@ -7,20 +7,21 @@
 // Deposit/withdraw are NOT in the thin slice minimum (design §5.1):
 // deposit maps to the demo loop's deposit step in spr-direct.ts and the
 // variable withdraw already exists as drainShieldedBalance in
-// lib/persona-withdraw.ts. Wiring them into payments.* is the follow-up
-// once the server modules physically move into lib/veil-sdk/server.
-import { VeilError } from "../core/errors";
-import { canSpend, recordSpend, todaySpent } from "../../persona-policy";
-import { createVeilRingPolicy } from "../../veil-ring-policy";
+// ./persona-withdraw.ts (exported from this entry). Wiring them into
+// payments.* is the follow-up.
+import { VeilError } from "../core/errors.js";
+import { canSpend, recordSpend, todaySpent } from "../core/persona-policy.js";
+import { createVeilRingPolicy } from "../core/veil-ring-policy.js";
+import { createAgentPersona } from "../core/persona-keys.js";
 import {
   decryptTransferAmount,
   shieldedBalanceLamports,
   transferShielded,
   type TransferInput,
   type TransferResult,
-} from "./payments";
-import { serverPayerSigner } from "./signers";
-import { verifyVeilPayment, buildPaymentRequired } from "./x402-server";
+} from "./payments.js";
+import { serverPayerSigner } from "./signers.js";
+import { verifyVeilPayment, buildPaymentRequired } from "./x402-server.js";
 
 export interface VeilServerClientConfig {
   network?: "devnet";
@@ -35,6 +36,16 @@ export function createVeilServerClient(
   }
   return {
     network,
+    personas: {
+      /**
+       * Mint one API agent persona on this server: a fresh Ed25519 seed,
+       * a ShieldedKeypair derived from it, and the shielded address in
+       * the profile. The seed lives in the returned profile (server-held
+       * for the demo) — callers must not log it or send it to a client.
+       * The browser client has the same create() for device-held keys.
+       */
+      create: createAgentPersona,
+    },
     payments: {
       /**
        * One confidential transfer from the demo payer's shielded wallet.
@@ -71,7 +82,13 @@ export function createVeilServerClient(
 }
 
 export type VeilServerClient = ReturnType<typeof createVeilServerClient>;
-export { serverPayerSigner } from "./signers";
+export { serverPayerSigner } from "./signers.js";
+export { createAgentPersona } from "../core/persona-keys.js";
+export type { CreateAgentInput } from "../core/persona-keys.js";
+export {
+  loadPayerKey,
+  drainShieldedBalance,
+} from "./persona-withdraw.js";
 export {
   transferShielded,
   shieldedBalanceLamports,
@@ -79,12 +96,15 @@ export {
   getSellerKeypair,
   sellerShieldedAddress,
   getSprClient,
-} from "./payments";
+} from "./payments.js";
 export {
   buildPaymentRequired,
   parsePaymentSignature,
   verifyVeilPayment,
   x402ResourceGet,
+  markNonceSeen,
+  clearReplaySets,
   DEMO_RESOURCE_PRICE_LAMPORTS,
   PREMIUM_RESOURCE_PRICE_LAMPORTS,
-} from "./x402-server";
+} from "./x402-server.js";
+export type { X402HttpResponse } from "./x402-server.js";

@@ -10,7 +10,7 @@
 // Both sides share this module so the canonical form cannot drift:
 // the browser signs it, the server re-derives it and verifies.
 import { signAsync, verifyAsync } from "@noble/ed25519";
-import { base58Decode, base58Encode } from "../../link-attestation";
+import { base58Decode, base58Encode } from "./link-attestation.js";
 
 export const X402_PAYLOAD_VERSION = "VEIL/x402-pay/v1";
 

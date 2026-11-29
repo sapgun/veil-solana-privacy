@@ -6,3 +6,4 @@ payer.json
 *.log
 .vercel
 .env*
+packages/*/dist
