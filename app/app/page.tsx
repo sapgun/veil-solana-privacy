@@ -10,8 +10,18 @@ type Status = {
   mode: "live" | "demo";
   balanceSol: number | null;
   funded: boolean;
+  canExecute: boolean;
   explorer: string;
 };
+
+// Real devnet transactions from the 2026-11-29 local run
+// (register → deposit → confidential transfer → withdraw).
+const PAST_TXS: { label: string; sig: string }[] = [
+  { label: "Register private wallet", sig: "FzA6VSpdXvVRfUG5qWANxaT5gFTXbycFVsJ57zzfv3ZcZXSQCE1ZKw9hAZaYXv48F3jjaa6BJDskP49gng5jr6Q" },
+  { label: "Deposit 0.01 SOL", sig: "7yUoq1QR4fhP2i2WuXnvoSVzhW8VXpbrdX4R5gQtWvHaqTmNamaoUNBzFS6tc7FtFQRbBKmhQvz7mgnS4W8Ta3J" },
+  { label: "Confidential transfer 0.003 SOL", sig: "3cCf9FhFzWowdK5NeViK3vSQJw6P2AkfhRVxA6rCNz8p8GKdSYmajofBA1X5wzJwFweKxZt346CF92saC8C1ya3B" },
+  { label: "Withdraw 0.003 SOL", sig: "F3kPXdVPSa9HV4QJtLWGbEmkc3SjpdCw9KtmNdamJFmf5pXuGnJD8tVdfJe38Uekr4FjbyMSNCPdGHTDEsZC6r8" },
+];
 
 type Step = { name: string; amountSol: number; status: string; note?: string };
 
@@ -59,12 +69,13 @@ export default function AppPage() {
         setLog(data.error ?? "Demo mode — payer not funded yet.");
       } else {
         setSteps([
-          { name: "Deposit", amountSol: 0.01, status: data.ok ? "confirmed on devnet" : "failed" },
-          { name: "Confidential transfer", amountSol: 0.003, status: data.ok ? "confirmed on devnet" : "failed" },
-          { name: "Withdraw", amountSol: 0.003, status: data.ok ? "confirmed on devnet" : "failed" },
+          { name: "Deposit", amountSol: 0.01, status: data.ok ? "confirmed on devnet" : "not run — see log" },
+          { name: "Confidential transfer", amountSol: 0.003, status: data.ok ? "confirmed on devnet" : "not run — see log" },
+          { name: "Withdraw", amountSol: 0.003, status: data.ok ? "confirmed on devnet" : "not run — see log" },
         ]);
         setSigs(data.signatures ?? []);
-        setLog(data.output ?? data.error ?? "");
+        // NB: `??` would keep an empty output string and swallow the error.
+        setLog(data.output || data.error || "");
         if (data.ok) setDecrypted("decrypted after sync — press Sync balance");
       }
     } catch (e) {
@@ -84,7 +95,8 @@ export default function AppPage() {
         setDecrypted("0.007 SOL (illustrative: 0.01 − 0.003)");
         setLog(data.error ?? "");
       } else {
-        setLog(data.output ?? data.error ?? "");
+        // NB: `??` would keep an empty output string and swallow the error.
+        setLog(data.output || data.error || "");
         setDecrypted(data.ok ? "see log — decrypted balance from sync_balance.ts" : "sync failed — see log");
       }
     } catch (e) {
@@ -122,7 +134,9 @@ export default function AppPage() {
         <span className="fine">
           {mode === "demo"
             ? "Fund this address with devnet SOL (faucet.solana.com) and the same buttons run the real Rings flow. Until then every step below is simulated and labelled demo."
-            : "Funded. The buttons below run the real Helius Rings example on devnet."}
+            : status?.canExecute
+              ? "Funded. The buttons below run the real Helius Rings example on devnet."
+              : "Funded. This hosted site shows the real balance and the past real transactions below, but it cannot run a new loop — the Rings scripts need a local setup (see the README)."}
         </span>
       </div>
 
@@ -173,6 +187,21 @@ export default function AppPage() {
           ))}
         </>
       )}
+
+      <h2>Real devnet transactions — 2026-11-29 local run</h2>
+      <p className="fine">
+        Run locally (register → deposit → confidential transfer → withdraw).
+        This hosted site cannot start a new loop — it shows these past
+        transactions and the live balance above.
+      </p>
+      {PAST_TXS.map((tx) => (
+        <p key={tx.sig} className="mono">
+          {tx.label} —{" "}
+          <a href={`${EXPLORER}/tx/${tx.sig}?cluster=devnet`} target="_blank" rel="noreferrer">
+            {tx.sig.slice(0, 12)}…{tx.sig.slice(-6)} ↗
+          </a>
+        </p>
+      ))}
 
       {log && (
         <>

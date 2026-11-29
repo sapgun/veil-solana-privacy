@@ -1,6 +1,8 @@
 // Server-only helpers. The Helius key lives in server env (.env.local) and
 // never reaches the browser. All Rings work runs on Solana devnet only.
 import { execFile } from "node:child_process";
+import { accessSync, constants as fsConstants, existsSync } from "node:fs";
+import { join } from "node:path";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
@@ -20,6 +22,50 @@ export const AMOUNTS = {
   transferSol: 0.003,
   withdrawSol: 0.003,
 };
+
+/**
+ * Human message shown when the hosted site cannot execute a new Rings run.
+ * The live site still shows the real devnet balance and the past real
+ * transactions — it just cannot start a new loop from serverless.
+ */
+export const LOCAL_RUN_UNAVAILABLE_MESSAGE =
+  "This hosted site shows the real devnet balance and the past real Rings transactions, but it cannot execute a new Rings run: the Helius example scripts and pnpm are not available in this serverless runtime. To run the deposit → confidential transfer → withdraw loop yourself, clone the repo and follow the local-run instructions in the README.";
+
+function findPnpm(): string | null {
+  // Same PATH augmentation the script spawn uses, so a local checkout where
+  // pnpm lives in ~/.local/bin is still detected.
+  const dirs = [
+    `${process.env.HOME ?? ""}/.local/bin`,
+    ...(process.env.PATH ?? "").split(":"),
+  ].filter(Boolean);
+  for (const dir of dirs) {
+    const candidate = join(dir, "pnpm");
+    try {
+      accessSync(candidate, fsConstants.X_OK);
+      return candidate;
+    } catch {
+      // not here
+    }
+  }
+  return null;
+}
+
+/**
+ * Fast preflight (filesystem checks only, no subprocess, no network): can
+ * this server actually run the Rings example scripts? True on a local
+ * checkout, false on Vercel serverless where the spike dir and pnpm do not
+ * exist. Callers must check this before spawning anything, so a hosted
+ * request fails in milliseconds instead of hanging until a spawn timeout.
+ */
+export function localRunAvailable(): { ok: boolean; reason?: string } {
+  if (!existsSync(TS_CLIENT_DIR)) {
+    return { ok: false, reason: `spike dir not found: ${TS_CLIENT_DIR}` };
+  }
+  if (!findPnpm()) {
+    return { ok: false, reason: "pnpm not found on this server" };
+  }
+  return { ok: true };
+}
 
 function rpcUrl(): string {
   return (
@@ -80,6 +126,18 @@ export function extractSignatures(output: string): string[] {
 export async function runExampleScript(
   file: "deposit_transfer_withdraw.ts" | "sync_balance.ts" | "register_private_wallet.ts",
 ): Promise<RunResult> {
+  // Fail fast on hosts that cannot run the scripts (e.g. Vercel serverless):
+  // never spawn pnpm into a ~4-minute timeout when the spike dir is absent.
+  const preflight = localRunAvailable();
+  if (!preflight.ok) {
+    return {
+      ok: false,
+      mode: "live",
+      output: "",
+      signatures: [],
+      error: `${LOCAL_RUN_UNAVAILABLE_MESSAGE} (detail: ${preflight.reason})`,
+    };
+  }
   const apiKey = process.env.HELIUS_API_KEY;
   const payerKeypair =
     process.env.DEVNET_PAYER_KEYPAIR ?? `${SPIKE_DIR}/payer.json`;
