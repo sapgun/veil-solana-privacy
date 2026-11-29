@@ -27,6 +27,7 @@
 //   saying so. Do not "fix" this by putting 4N4vA7wK into personaA —
 //   verification would fail for every record.
 import { signAsync, verifyAsync } from "@noble/ed25519";
+import type { VeilSigner } from "./signer.js";
 
 export type LinkScope = "audit" | "reputation" | "settlement";
 export type LinkStatus = "active" | "revoked";
@@ -190,6 +191,21 @@ export async function signRecordHash(
   return b64encode(sig);
 }
 
+/** Sign the record hash with any VeilSigner (e.g. a connected wallet).
+ * The signer holds the key; this only ever sees the signature. The
+ * caller must set the record's personaA to the signer's address, or
+ * verification will fail. Returns base64. */
+export async function signRecordHashWithSigner(
+  hash: Uint8Array,
+  signer: VeilSigner,
+): Promise<string> {
+  const sig = await signer.signMessage(hash);
+  if (sig.length !== 64) {
+    throw new Error("A record signature is 64 bytes.");
+  }
+  return b64encode(sig);
+}
+
 /** Verify one side's signature against its address. */
 export async function verifySide(
   record: LinkRecord,
@@ -217,6 +233,9 @@ export interface CreateLinkInput {
   scope: LinkScope;
   verifier: string;
   nowMs: number;
+  /** Override the custodial note (e.g. a wallet-signed record carries
+   * WALLET_LINK_NOTE instead). Undefined keeps the demo-server note. */
+  custodialNote?: string | null;
 }
 
 export function createLinkRecord(input: CreateLinkInput): LinkRecord {
@@ -237,7 +256,10 @@ export function createLinkRecord(input: CreateLinkInput): LinkRecord {
     sigB: null,
     status: "active",
     revokedAt: null,
-    custodialNote: CUSTODIAL_NOTE,
+    custodialNote:
+      input.custodialNote === undefined
+        ? CUSTODIAL_NOTE
+        : input.custodialNote,
   };
 }
 

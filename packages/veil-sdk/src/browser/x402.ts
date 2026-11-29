@@ -16,8 +16,14 @@
 // Thin-slice limits, stated honestly:
 // - The transfer itself runs on the demo server (/api/x402/pay), because
 //   the demo's shielded funds are server-held. The device key only proves
-//   the persona authorized the payment. A wallet-held persona will sign
-//   and fund its own transfer once WalletAdapterSigner lands.
+//   the persona authorized the payment. A connected wallet can sign the
+//   authorization instead (pass signer: walletAdapterSigner) — the
+//   server then verifies the payload against the wallet address — but
+//   the wallet does not fund the transfer yet: funding from a wallet
+//   needs the DAILY key migration (design §3.4 step 3), which derives a
+//   shielded keypair from the wallet without handing the seed to the
+//   server. Until then the wallet authorizes, the demo server moves the
+//   funds, and the UI says so.
 // - The USDC option in the 402 is for standard x402 clients; this
 //   adapter only ever picks the VEIL option.
 import { VeilError } from "../core/errors.js";
@@ -25,7 +31,9 @@ import {
   canonicalPaymentPayload,
   randomNonce,
   signPaymentPayload,
+  signPaymentPayloadWithSigner,
 } from "../core/x402-payload.js";
+import type { VeilSigner } from "../core/signer.js";
 import {
   canSpend,
   recordSpend,
@@ -162,6 +170,15 @@ export interface X402FetchOptions {  persona: PersonaProfile;
   fetchFn?: typeof fetch;
   /** Custodial-demo execution endpoint. Default "/api/x402/pay". */
   payEndpoint?: string;
+  /** Sign the payment payload with this signer instead of the persona's
+   * device seed — e.g. a connected wallet (WalletAdapterSigner). The
+   * presented persona address becomes the signer's address, so the
+   * server verifies the payload signature against the wallet. The
+   * policy check above still runs first and is unchanged: the signer
+   * never changes what the persona is allowed to spend. The transfer
+   * itself still executes on the demo server (custodial demo) — the
+   * wallet authorizes the payment, it does not fund it yet. */
+  signer?: VeilSigner;
 }
 
 export interface X402FetchResult {
@@ -215,20 +232,13 @@ export async function fetchWithVeilPayment(
       `${CAP_ENFORCEMENT_LABEL} — the check ran on this device before any payment was attempted.`,
     );
   }
-  if (!opts.persona.seedBase64) {
-    throw new VeilError(
-      "WALLET_NOT_CONNECTED",
-      "This persona has no device key to sign the payment with.",
-    );
-  }
-  const seed = b64decode(opts.persona.seedBase64);
-  if (seed.length !== 32) {
-    throw new VeilError(
-      "WALLET_NOT_CONNECTED",
-      "This persona's device key is not usable.",
-    );
-  }
-
+  // Who signs the authorization: a connected wallet signs with its own
+  // key (the presented persona address is then the wallet address);
+  // otherwise the persona's device seed signs. Either way the policy
+  // check above already ran — the signer never changes the caps.
+  const personaAddress = opts.signer
+    ? opts.signer.address
+    : opts.persona.shieldedSolanaAddress;
   const nonce = randomNonce();
   const canonical = canonicalPaymentPayload({
     resourceUrl,
@@ -236,7 +246,28 @@ export async function fetchWithVeilPayment(
     recipientShieldedAddressB64: option.veilShieldedAddress,
     nonce,
   });
-  const payloadSignature = await signPaymentPayload(seed, canonical);
+  let payloadSignature: string;
+  if (opts.signer) {
+    payloadSignature = await signPaymentPayloadWithSigner(
+      opts.signer,
+      canonical,
+    );
+  } else {
+    if (!opts.persona.seedBase64) {
+      throw new VeilError(
+        "WALLET_NOT_CONNECTED",
+        "This persona has no device key to sign the payment with.",
+      );
+    }
+    const seed = b64decode(opts.persona.seedBase64);
+    if (seed.length !== 32) {
+      throw new VeilError(
+        "WALLET_NOT_CONNECTED",
+        "This persona's device key is not usable.",
+      );
+    }
+    payloadSignature = await signPaymentPayload(seed, canonical);
+  }
 
   // Custodial demo: the server holds the demo funds, so it executes the
   // transfer. The payload signature above is the persona's authorization.
@@ -247,7 +278,7 @@ export async function fetchWithVeilPayment(
       amountLamports,
       recipientShieldedAddress: option.veilShieldedAddress,
       personaId: opts.persona.id,
-      personaAddress: opts.persona.shieldedSolanaAddress,
+      personaAddress,
       payloadSignature,
       nonce,
       resourceUrl,
@@ -270,7 +301,7 @@ export async function fetchWithVeilPayment(
   const payload = {
     signature: payBody.signature,
     slot: payBody.slot ?? null,
-    personaAddress: opts.persona.shieldedSolanaAddress,
+    personaAddress,
     payloadSignature,
     nonce,
     ...(opts.presentLink ? { linkRecord: opts.presentLink } : {}),

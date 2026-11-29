@@ -43,11 +43,21 @@ import {
   recordHash,
   revokeLink,
   signRecordHash,
+  signRecordHashWithSigner,
   verifyLinkRecord,
   type LinkCheck,
   type LinkRecord,
   type LinkScope,
 } from "@veil/sdk";
+import {
+  connectWallet,
+  disconnectWallet,
+  getRegisteredWallets,
+  supportsVeilWallet,
+  WALLET_LINK_NOTE,
+  type WalletAdapterSigner,
+} from "@veil/sdk/browser";
+import type { Wallet } from "@wallet-standard/core";
 
 const PAYER = "4ReyXcbLd23LC9wW9576kxeU5hzJEJQk2aMiQp16dLhv";
 const PRIVATE_WALLET = "4N4vA7wKvCKzJPJuNbDmG3bHsQv6wrmdnDDT3QfzMyZx";
@@ -139,6 +149,15 @@ export default function AppPage() {
   const [linkScope, setLinkScope] = useState<LinkScope>("audit");
   const [linkChecks, setLinkChecks] = useState<Record<string, LinkCheck>>({});
 
+  // Wallet (Stage D): an optional connected wallet signs DAILY's side
+  // of a link record instead of the demo server. The demo runs without
+  // one; connecting changes who signs, not who moves the demo funds.
+  const [walletSigner, setWalletSigner] = useState<WalletAdapterSigner | null>(null);
+  const [walletName, setWalletName] = useState<string | null>(null);
+  const [walletChoices, setWalletChoices] = useState<Wallet[] | null>(null);
+  const [walletError, setWalletError] = useState<string | null>(null);
+  const [walletBusy, setWalletBusy] = useState(false);
+
   // Confidential token (Stage B): Token-2022 confidential transfer on a
   // demo mint, with a VEIL auditor key that decrypts transfer amounts.
   const [ctState, setCtState] = useState<CtState | null>(null);
@@ -205,6 +224,44 @@ export default function AppPage() {
     return out;
   }
 
+  function findWallets() {
+    setWalletError(null);
+    const found = getRegisteredWallets().filter(supportsVeilWallet);
+    setWalletChoices(found);
+    if (found.length === 0) {
+      setWalletError(
+        "No Wallet Standard wallet found in this browser — install Phantom, Solflare or Backpack, then try again.",
+      );
+    }
+  }
+
+  async function connectWalletFlow(wallet: Wallet) {
+    setWalletError(null);
+    setWalletBusy(true);
+    try {
+      const signer = await connectWallet(wallet);
+      setWalletSigner(signer);
+      setWalletName(wallet.name);
+    } catch (e) {
+      setWalletError((e as Error)?.message ?? "Could not connect the wallet.");
+    } finally {
+      setWalletBusy(false);
+    }
+  }
+
+  async function disconnectWalletFlow() {
+    if (!walletSigner) return;
+    setWalletBusy(true);
+    try {
+      await disconnectWallet(walletSigner.wallet);
+    } finally {
+      setWalletSigner(null);
+      setWalletName(null);
+      setWalletChoices(null);
+      setWalletBusy(false);
+    }
+  }
+
   async function createLink() {
     if (!store || !apiPersona || !dailyProfile) return;
     setLinkError(null);
@@ -222,40 +279,57 @@ export default function AppPage() {
     setLinkBusy(true);
     try {
       const now = Date.now();
+      const wallet = walletSigner;
       const unsigned = createLinkRecord({
-        personaA: DAILY_VERIFICATION_ADDRESS,
+        personaA: wallet ? wallet.address : DAILY_VERIFICATION_ADDRESS,
         personaAName: "DAILY",
         personaB: apiPersona.shieldedSolanaAddress,
         personaBName: apiPersona.name,
         scope: linkScope,
         verifier: "self",
         nowMs: now,
+        ...(wallet ? { custodialNote: WALLET_LINK_NOTE } : {}),
       });
       // The API side signs on this device, with its own key.
       const hash = await recordHash(unsigned);
       const sigB = await signRecordHash(hash, b64decode(apiPersona.seedBase64));
       const withB: LinkRecord = { ...unsigned, sigB };
-      // The DAILY side is signed by the demo server (the key lives there).
-      const res = await fetch("/api/link-sign", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ record: withB }),
-      });
-      const data = (await res.json()) as {
-        ok: boolean;
-        error?: string;
-        sigA?: string;
-        signerAddress?: string;
-      };
-      if (!data.ok || !data.sigA) {
-        setLinkError(data.error ?? "The demo server didn't sign the link.");
-        return;
+      let sigA: string;
+      if (wallet) {
+        // The DAILY side is signed by the user's connected wallet — the
+        // demo server never sees that key.
+        try {
+          sigA = await signRecordHashWithSigner(hash, wallet);
+        } catch (e) {
+          setLinkError(
+            (e as Error)?.message ?? "The wallet couldn't sign the DAILY side.",
+          );
+          return;
+        }
+      } else {
+        // The DAILY side is signed by the demo server (the key lives there).
+        const res = await fetch("/api/link-sign", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ record: withB }),
+        });
+        const data = (await res.json()) as {
+          ok: boolean;
+          error?: string;
+          sigA?: string;
+          signerAddress?: string;
+        };
+        if (!data.ok || !data.sigA) {
+          setLinkError(data.error ?? "The demo server didn't sign the link.");
+          return;
+        }
+        if (data.signerAddress !== DAILY_VERIFICATION_ADDRESS) {
+          setLinkError("The demo server signed with an unexpected key — link not saved.");
+          return;
+        }
+        sigA = data.sigA;
       }
-      if (data.signerAddress !== DAILY_VERIFICATION_ADDRESS) {
-        setLinkError("The demo server signed with an unexpected key — link not saved.");
-        return;
-      }
-      const complete: LinkRecord = { ...withB, sigA: data.sigA };
+      const complete: LinkRecord = { ...withB, sigA };
       const check = await verifyLinkRecord(
         complete,
         dailyProfile.status,
@@ -274,7 +348,7 @@ export default function AppPage() {
         `Link consent record made — ${apiPersona.name} and DAILY, scope ${linkScope}, good for 30 days. Both signatures check out.`,
       );
     } catch {
-      setLinkError("Could not reach the server to sign the DAILY side — try again.");
+      setLinkError("Could not make the link — try again.");
     } finally {
       setLinkBusy(false);
     }
@@ -866,6 +940,61 @@ export default function AppPage() {
           <p className="run-error" role="alert">{linkError}</p>
         ) : null}
         {linkNotice ? <p className="statusline">{linkNotice}</p> : null}
+        {/* Wallet (Stage D): optional. A connected wallet signs DAILY's
+            side of the link instead of the demo server. */}
+        {walletError ? (
+          <p className="run-error" role="alert">{walletError}</p>
+        ) : null}
+        {walletSigner ? (
+          <>
+            <div className="btnrow">
+              <span className="pill ok">
+                ● {walletName} · {walletSigner.address.slice(0, 8)}…{walletSigner.address.slice(-6)}
+              </span>
+              <button className="btn ghost small" onClick={disconnectWalletFlow} disabled={walletBusy || linkBusy}>
+                Disconnect wallet
+              </button>
+            </div>
+            <p className="fine">
+              DAILY now signs with your wallet. Shielded fund movement
+              still runs on the custodial demo server — connecting a wallet
+              changes who signs DAILY&apos;s consent, not who moves the
+              demo funds.
+            </p>
+          </>
+        ) : walletChoices === null ? (
+          <>
+            <div className="btnrow">
+              <button className="btn" onClick={findWallets} disabled={walletBusy || linkBusy}>
+                Connect a wallet
+              </button>
+            </div>
+            <p className="fine">
+              Optional — Phantom, Solflare or Backpack. Without one, the
+              demo server signs DAILY&apos;s side (its key lives on the
+              server for now).
+            </p>
+          </>
+        ) : walletChoices.length === 0 ? (
+          <p className="fine">
+            No Wallet Standard wallet found in this browser — install
+            Phantom, Solflare or Backpack, then try again. The demo runs
+            without one.
+          </p>
+        ) : (
+          <div className="btnrow">
+            {walletChoices.map((w) => (
+              <button
+                key={w.name}
+                className="btn"
+                onClick={() => connectWalletFlow(w)}
+                disabled={walletBusy || linkBusy}
+              >
+                Connect {w.name}
+              </button>
+            ))}
+          </div>
+        )}
         {store === null ? (
           <p className="fine">Loading personas…</p>
         ) : !apiPersona ? (
@@ -897,9 +1026,12 @@ export default function AppPage() {
                   </button>
                 </div>
                 <p className="fine">
-                  Two signatures: yours on this device for {apiPersona.name}, and
-                  the demo server&apos;s for DAILY (its key lives on the server for
-                  now — a temporary demo structure, not the model).
+                  Two signatures: yours on this device for {apiPersona.name}, and{" "}
+                  {walletSigner ? (
+                    <>your connected wallet&apos;s for DAILY (the demo server never sees that key).</>
+                  ) : (
+                    <>the demo server&apos;s for DAILY (its key lives on the server for now — a temporary demo structure, not the model).</>
+                  )}
                 </p>
               </>
             ) : (

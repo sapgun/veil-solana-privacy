@@ -62,6 +62,19 @@ export function createVeilClient(config: VeilBrowserClientConfig = {}) {
 export type VeilBrowserClient = ReturnType<typeof createVeilClient>;
 export { fetchWithVeilPayment } from "./x402.js";
 export { deviceKeySignerFromSeed, deviceKeySignerFromProfile } from "./signers.js";
+export {
+  walletAdapterSigner,
+  connectWallet,
+  disconnectWallet,
+  getRegisteredWallets,
+  supportsVeilWallet,
+  extractFirstSignature,
+  STANDARD_CONNECT,
+  STANDARD_DISCONNECT,
+  SUPPORTED_WALLET_NAMES,
+  WALLET_LINK_NOTE,
+  type WalletAdapterSigner,
+} from "./wallet.js";
 export { createAgentPersona } from "./personas.js";
 export type { CreateAgentInput } from "./personas.js";
 export {

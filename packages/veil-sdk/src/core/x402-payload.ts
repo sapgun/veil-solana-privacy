@@ -51,6 +51,26 @@ export async function signPaymentPayload(
   return btoa(s);
 }
 
+/** Sign the payload hash with any VeilSigner (e.g. a connected wallet).
+ * The signature verifies against the signer's address, so the caller
+ * must present that address as the persona address. Returns base64. */
+export async function signPaymentPayloadWithSigner(
+  signer: {
+    address: string;
+    signMessage: (message: Uint8Array) => Promise<Uint8Array>;
+  },
+  canonical: string,
+): Promise<string> {
+  const hash = await hashPaymentPayload(canonical);
+  const sig = await signer.signMessage(hash);
+  if (sig.length !== 64) {
+    throw new Error("A payment payload signature is 64 bytes.");
+  }
+  let s = "";
+  for (const b of sig) s += String.fromCharCode(b);
+  return btoa(s);
+}
+
 /** Verify a payload signature against the persona's address (its Ed25519
  * public key — the stored shieldedSolanaAddress of an API persona). */
 export async function verifyPaymentPayload(

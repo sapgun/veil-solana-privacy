@@ -47,6 +47,7 @@ export {
   revokeLink,
   verifySide,
   signRecordHash,
+  signRecordHashWithSigner,
   recordHash,
   canonicalMessage,
   linkExpiryText,
