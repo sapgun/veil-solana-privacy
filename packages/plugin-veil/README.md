@@ -65,7 +65,52 @@ verified offline (chainChecks notRun). Payer balance unchanged
   next tool call from the tool results. The agent machinery (tool
   binding, invocation, observation loop) and the VEIL handlers are
   real; autonomous LLM reasoning is NOT what this step verifies.
-  A real-LLM run is a later step.
+  The real-LLM run lives in `scripts/sak-agent-gemini-run.mjs`
+  (see below).
+
+## Real-LLM run — Gemini 4 Hydrogen (blocked by provider 503, 2026-11-30)
+
+`scripts/sak-agent-gemini-run.mjs` swaps the scripted model for a real
+`ChatGoogleGenerativeAI` (`gemini-4-hydrogen`, temperature 0, no
+retries) driving the same 3 tools in the same SAK + LangChain loop,
+dryRun only. The script structurally cannot send a live payment: the
+`VEIL_PRIVATE_PAY` tool is wrapped so any `dryRun:false` call is forced
+back to `dryRun:true` and the intervention is logged.
+
+- Install (2026-11-30): `@langchain/google-genai` **0.1.12** (latest
+  0.1.x; the 2.x line needs core 1.x, which SAK rejects) as a
+  devDependency, with `@google/generative-ai` 0.24.1. No version
+  conflict — core stays 0.3.80, zod stays 3.25.76, single deduped
+  core copy.
+- Key: `GEMINI_API_KEY` env, set by the caller from the `custom.gemini`
+  dynamic-credentials surrogate (`hsurr:...`); Sentinel swaps it for
+  the real key on egress to `generativelanguage.googleapis.com`. The
+  real key is never printed, logged, or written to a file. Smoke-tested
+  2026-11-30: plain `generateContent` via the same path returned
+  `GEMINI_HYDROGEN_OK`.
+- Schema sanitizer (measured): the Gemini API's function-declaration
+  Schema is a restricted JSON Schema subset. The first agent call
+  failed with HTTP 400: zod `.positive()` converts to
+  `exclusiveMinimum` (rejected) and the link-record `revokedAt`
+  `.nullable()` converts to a type array `["number","null"]`
+  (rejected). The script sanitizes a COPY of each tool schema before
+  binding (exclusive min on an integer -> `min(value+1)`, identical
+  values; `.nullable()` dropped — the model must omit the field; the
+  handler still accepts null). The plugin's canonical schemas are
+  untouched. A pre-flight check asserts the sanitized JSON Schema
+  contains no `exclusiveMinimum` and no type arrays (3/3 PASS).
+- **Blocked 2026-11-30 ~00:40 KST: `gemini-4-hydrogen` answered HTTP
+  503 "currently experiencing high demand" on the first LLM call,
+  twice in a row (one retry after 60s, same 503). Stopped — no
+  further retries, no model switch (the other Gemini 4 models have
+  no free tier; switching to dodge a transient capacity error would
+  spend paid quota without approval). The full autonomous run
+  (persona -> over-cap block -> 0.001 SOL dryRun -> offline receipt)
+  has NOT run yet. Re-run the script later when Hydrogen capacity
+  recovers: `GEMINI_API_KEY=$(python3 -c "...dynamic_credential_entry('custom.gemini')['surrogate']...") node scripts/sak-agent-gemini-run.mjs`
+  (after `npm run build -w @veil/sdk -w @veil/plugin-veil`). Payer
+  balance unchanged through the blocked attempts (5.6327718 SOL),
+  zero chain activity.
 
 ## Env contract (server side)
 
@@ -88,6 +133,10 @@ offline (local file read, no chain call). Network is devnet only.
   handler, which composes `client.policy.check` before
   `client.payments.pay`. (The brief's `pay({ amountLamports, dryRun })`
   signature does not exist in the SDK.)
-- Live payment and live receipt-check paths exist in code but were
-  NEVER executed in this step. A live payment needs a separate user
-  approval per payment.
+- Live payment and live receipt-check paths exist in code and WERE
+  executed once, in step 3 (`scripts/sak-agent-live-run.mjs`,
+  2026-11-29 23:45 KST, tx `3pFMW6ZC...`, exactly one 0.001 SOL live
+  payment with separate user approval, seller decrypted exactly
+  0.001 SOL). A live payment needs a separate user approval per
+  payment. The Gemini script in this step is dryRun-only by
+  construction (see the guard above).
