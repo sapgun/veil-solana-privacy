@@ -7,7 +7,7 @@ import "./landing/atmosphere/atmosphere.css";
 export const metadata: Metadata = {
   title: "VEIL Private Pay — Confidential Solana Payments",
   description:
-    "Private Solana payments with auditor and viewing-key control. Deposit, transfer confidentially, withdraw. Unlink by Default. Link by Consent.",
+    "Imagine paying for lunch: top up, pay privately, get change back — with no amount on the public record. Unlink by Default. Link by Consent.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
