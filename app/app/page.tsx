@@ -20,6 +20,7 @@ import {
   type PersonaProfile,
   type PersonaStore,
 } from "@/lib/persona-policy";
+import { CAP_ENFORCEMENT_LABEL } from "@/lib/veil-ring-policy";
 import {
   discardPersonaKey,
   exportPersonaBundle,
@@ -630,9 +631,9 @@ export default function AppPage() {
         <p className="fine">
           One root, separate contexts. DAILY is the built-in demo persona. Add
           one API agent persona — a spy codename with spending caps — and
-          switch between them. Prototype: caps are checked on this page before
-          a payment runs. They are not enforced on-chain, and the demo wallet
-          is shared.
+          switch between them. {CAP_ENFORCEMENT_LABEL}: caps are checked on
+          this page before a payment runs. They are not enforced on-chain, and
+          the demo wallet is shared.
         </p>
         {personaError ? (
           <p className="run-error" role="alert">{personaError}</p>
@@ -760,7 +761,7 @@ export default function AppPage() {
                       </label>
                     </fieldset>
                     <p className="fine">
-                      Prototype — app-layer enforced. The cap is checked on this page before a payment runs. It is not enforced on-chain.
+                      {CAP_ENFORCEMENT_LABEL}. The cap is checked on this page before a payment runs. It is not enforced on-chain.
                     </p>
                     <div className="btnrow">
                       <button className="btn" onClick={createPersona} disabled={personaBusy !== null}>

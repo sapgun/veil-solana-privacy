@@ -108,7 +108,8 @@ export interface SpendCheck {
  * App-layer policy check (design spec §4, level (a)). The Rings program has
  * no policy input, so this runs in the page before any payment call — a
  * person holding the key can bypass it by calling the API directly. The UI
- * says so; this is a prototype guard, not on-chain enforcement.
+ * says so (Prototype — app-layer enforced); this is a prototype guard, not
+ * on-chain enforcement.
  */
 export function canSpend(
   profile: PersonaProfile,

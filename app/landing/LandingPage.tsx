@@ -107,7 +107,7 @@ function Flow() {
 }
 
 function Contexts() {
-  return <section id="contexts" className="vl-section vl-container vl-editorial-row" aria-labelledby="vl-contexts-title"><SectionHeading index="04" label="CONTEXTS" id="vl-contexts-title" title={<>Built for your<br />real life.</>}>Different contexts. A more private you. One persona is built in this demo — the others live in the Midnight baseline.</SectionHeading><div className="vl-philosophy-cards">{contexts.map(c => <Reveal key={c.key} className={`vl-principle-card vl-context-card${c.built ? '' : ' vl-context-card--muted'}`}><Icon name={c.icon} size={30} />{c.built ? <span className="vl-live-badge">LIVE IN THIS DEMO</span> : <span className="vl-card-number">NOT IN THIS DEMO</span>}<h3>{c.label}</h3><p>{c.text}</p></Reveal>)}</div></section>;
+  return <section id="contexts" className="vl-section vl-container vl-editorial-row" aria-labelledby="vl-contexts-title"><SectionHeading index="04" label="CONTEXTS" id="vl-contexts-title" title={<>Built for your<br />real life.</>}>Different contexts. A more private you. DAILY is live in this demo and API is a prototype here — DeFi lives in the Midnight baseline.</SectionHeading><div className="vl-philosophy-cards">{contexts.map(c => <Reveal key={c.key} className={`vl-principle-card vl-context-card${c.built === false ? ' vl-context-card--muted' : ''}`}><Icon name={c.icon} size={30} />{c.built === true ? <span className="vl-live-badge">LIVE IN THIS DEMO</span> : c.built === "prototype" ? <span className="vl-live-badge">PROTOTYPE IN THIS DEMO</span> : <span className="vl-card-number">NOT IN THIS DEMO</span>}<h3>{c.label}</h3><p>{c.text}</p></Reveal>)}</div></section>;
 }
 
 function Boundaries() {
