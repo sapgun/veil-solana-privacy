@@ -22,26 +22,29 @@ agent.use(veilPlugin);
 LangChain tools: `createLangchainTools(agent, veilPlugin.actions)`
 (SAK's own adapter; see the compatibility note below).
 
-## The SAK install situation — read this
+## The SAK install situation — resolved 2026-11-29
 
-`solana-agent-kit` is a **peerDependency** (`^2.0.10`), NOT installed
-in this repo. The SAK install in this environment failed an
-execution-risk check, so this package was built and verified WITHOUT
-importing, installing, or running SAK: the Action/Plugin types in
-`src/types.ts` are structural stand-ins written from SAK 2.0.10's
-published type declarations, and the dryRun harness calls the action
-handlers directly. **Before anyone runs this plugin inside a real SAK
-agent, the user must explicitly approve installing/using
-solana-agent-kit.** Until then, treat the SAK wiring as
-code-complete-but-not-runtime-verified.
+`solana-agent-kit` is a **peerDependency** (`^2.0.10`) and is also
+installed as a **devDependency** (`2.0.10`, user explicitly approved
+install/use 2026-11-29 22:20 KST after an earlier execution-risk
+check had blocked the install). Runtime verification lives in
+`scripts/sak-agent-run.mjs` — a real SAK agent (`SolanaAgentKit`
+with a throwaway, unfunded wallet) + `createLangchainTools` +
+`createReactAgent` (`@langchain/langgraph` 0.2.74), dryRun only.
+Run it with `node scripts/sak-agent-run.mjs` (after building the
+SDK and plugin). Verified 2026-11-29: 9/9 checks — 3 actions
+registered, 3 tools converted (names match, all schemas
+`ZodObject`), agent loop ran 4 tool calls: persona created
+(SAKAGENT, no seed returned), 0.01 SOL dryRun blocked by the
+0.005 SOL per-tx cap, 0.001 SOL dryRun passed policy, demo receipt
+verified offline (chainChecks notRun). Payer balance unchanged
+(2.4061644 SOL), zero chain activity.
 
-## LangChain compatibility — verified at code level, not executed
+## LangChain compatibility — verified at runtime (0.3.x)
 
-- With SAK's pinned stack (`@langchain/core ^0.3.44`, zod v3):
-  conversion works by construction. SAK's `createLangchainTools`
-  wraps each action with `tool()` from `@langchain/core/tools`,
-  requires the schema to be a `ZodObject` (these schemas are), and
-  JSON-stringifies handler results. Max 128 actions (3 here).
+- With SAK's pinned stack (`@langchain/core` 0.3.80, zod 3.25.76,
+  `@solana/web3.js` 1.99.0): `createLangchainTools` executes and
+  returns `DynamicStructuredTool`s; the agent loop runs them.
 - With `@langchain/core` 1.x: **not compatible out of the box.**
   (1) SAK's dependency range `^0.3.44` excludes 1.x, so npm installs
   a second copy of core 0.3.x next to the agent's 1.x.
@@ -51,8 +54,18 @@ code-complete-but-not-runtime-verified.
   (3) A 1.x agent receiving 0.3.x `DynamicStructuredTool` instances
   is untested. **Pin the agent to `@langchain/core` 0.3.x** (and a
   matching LangGraph) **or patch/fork SAK's langchain adapter.**
-  Runtime execution of `createLangchainTools` was not possible here
-  (see the install note above).
+- Scripted-model caveat: `BaseChatModel` in `@langchain/core`
+  0.3.x declares `bindTools` as OPTIONAL and does not implement
+  it — `createReactAgent` requires it. The run script's model
+  implements `bindTools` as `this.bind({ tools, ...kwargs })`.
+  Real LLM chat models (e.g. ChatOpenAI) implement `bindTools`
+  natively, so this only matters for custom/scripted models.
+- The agent's "model" in `sak-agent-run.mjs` is deterministic and
+  scripted (no LLM key is provisioned for this step): it picks the
+  next tool call from the tool results. The agent machinery (tool
+  binding, invocation, observation loop) and the VEIL handlers are
+  real; autonomous LLM reasoning is NOT what this step verifies.
+  A real-LLM run is a later step.
 
 ## Env contract (server side)
 
