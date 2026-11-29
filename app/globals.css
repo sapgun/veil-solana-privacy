@@ -232,4 +232,10 @@ pre.log {
   .wrap { padding: 20px 18px 72px; }
   .balance-big { font-size: 38px; }
   .txrow .tx-label { min-width: 0; flex: 1 1 100%; }
+  /* The header badge ("Demo mode — wallet needs devnet SOL") is ~265px
+     at 11px uppercase but only ~210px fits next to the wordmark at 390px.
+     Let the right side shrink and the badge wrap instead of clipping. */
+  .topbar { gap: 12px; }
+  .topbar .right { min-width: 0; flex: 1 1 auto; }
+  .badge { white-space: normal; text-align: right; line-height: 1.5; padding: 5px 10px; letter-spacing: 0.08em; }
 }
