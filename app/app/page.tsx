@@ -1065,6 +1065,10 @@ export default function AppPage() {
         <p className="fine" style={{ marginTop: 12 }}>
           A real payment takes ~10s warm, up to ~45s on a cold start. Nothing here fakes a transaction.
         </p>
+        <p className="fine">
+          Stage D: an agent can also pay for a resource over x402 —{" "}
+          <Link href="/x402">pay 0.001 SOL privately for a note →</Link>
+        </p>
         {runError ? (
           <p className="run-error" role="alert">{runError}</p>
         ) : null}

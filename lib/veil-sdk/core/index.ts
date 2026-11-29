@@ -1,0 +1,63 @@
+// veil-sdk/core — isomorphic re-exports.
+// The thin slice does NOT move the existing modules: /app and the API
+// routes keep importing them from lib/ directly, so nothing already
+// working changes. The SDK core re-exports them behind the veil-sdk
+// namespace instead, and new code is written against this surface.
+// The physical move (files relocating into lib/veil-sdk/) is a later,
+// mechanical step once an external consumer exists.
+export * from "./errors";
+export * from "./signer";
+export * from "./x402-payload";
+
+export {
+  canSpend,
+  recordSpend,
+  todaySpent,
+  formatSol,
+  parseSolToLamports,
+  SUGGESTED_PER_TX_CAP_LAMPORTS,
+  SUGGESTED_DAILY_CAP_LAMPORTS,
+  DEMO_TRANSFER_LAMPORTS,
+  LAMPORTS_PER_SOL,
+  type PersonaProfile,
+  type PersonaStore,
+  type PersonaStatus,
+  type PersonaType,
+  type PersonaContext,
+  type StorageLocation,
+  type SpendCheck,
+  type SpendRecord,
+} from "../../persona-policy";
+
+export {
+  createVeilRingPolicy,
+  isVeilRingPolicy,
+  CAP_ENFORCEMENT_LABEL,
+  type VeilRingPolicy,
+  type PolicyEnforcement,
+  type RingKind,
+  type PolicyScope,
+  type CreateVeilRingPolicyInput,
+} from "../../veil-ring-policy";
+
+export {
+  createLinkRecord,
+  verifyLinkRecord,
+  revokeLink,
+  verifySide,
+  signRecordHash,
+  recordHash,
+  canonicalMessage,
+  linkExpiryText,
+  isLinkRecord,
+  DAILY_VERIFICATION_ADDRESS,
+  CUSTODIAL_NOTE,
+  SELF_AUDIT_TTL_MS,
+  VERIFIER_TTL_MS,
+  type LinkRecord,
+  type LinkCheck,
+  type LinkScope,
+  type LinkStatus,
+  type DisclosureEntry,
+  type CreateLinkInput,
+} from "../../link-attestation";
