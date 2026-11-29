@@ -118,7 +118,7 @@ export default function AppPage() {
   return (
     <main className="wrap">
       <header className="topbar">
-        <Link href="/" className="wordmark">VEIL</Link>
+        <Link href="/" className="vl-wordmark" aria-label="VEIL home"><img src="/veil/wordmark.svg" alt="VEIL" width="126" height="33" /></Link>
         <div className="right">
           <span className={mode === "live" ? "badge live" : "badge demo"}>
             <span className="dot" />

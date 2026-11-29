@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./landing/tokens.css";
+import "./landing/landing.css";
+import "./landing/atmosphere/atmosphere.css";
 
 export const metadata: Metadata = {
   title: "VEIL Private Pay — Confidential Solana Payments",
